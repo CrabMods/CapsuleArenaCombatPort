@@ -8,7 +8,6 @@ import net.minecraft.client.*;
 import net.minecraft.world.level.GameType;
 import dev.capsulearena.CapsuleArena;
 import dev.capsulearena.battle.CreativeHangarService;
-import dev.capsulearena.client.ClientSetup;
 import dev.capsulearena.client.hud.*;
 import dev.capsulearena.entity.UnitEntity;
 import dev.capsulearena.hud.*;
@@ -18,7 +17,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** Public synthetic KeyMapping -> Screen -> actual C2S/S2C -> mounted replicated suit.
+/** Isolated legacy screen -> actual C2S/S2C -> mounted replicated suit.
  * One client/world, sparse actual framebuffer graphics gate, no hardware input.
  * Native unlock/sort/fonts/pixels and all-mode match playability stay OPEN. */
 public final class ArenaHangarClientTest implements ArenaSourceDialogScreen.FrameObserver {
@@ -77,14 +76,14 @@ public final class ArenaHangarClientTest implements ArenaSourceDialogScreen.Fram
             if(stage==0) {
                 if(!setup.isDone())return null;setup.join();
                 if(world && !dev.capsulearena.battle.WorldMechService.holdsKit(mc.player))return null;
-                // This is the registered public mapping, not direct creation of a screen.
-                KeyMapping.click(ClientSetup.HANGAR_KEY.getKey());next();return null;
+                ArenaKeyboardFixture.assertNoMenuShortcuts();
+                mc.setScreen(new ArenaHangarScreen());next();return null;
             }
             if(stage==1) {
                 if(!(mc.screen instanceof ArenaHangarScreen hangar))return null;
                 screen=hangar;catalog=hangar.catalog();
                 if(world && catalog.pageCount()!=53)throw new IllegalStateException("world catalog must include1111 units");
-                record("public-key-opened-source-hangar"+(world?"; survival full1111 packaged catalog":""));arrangeViewport(0);next();return null;
+                record("test-opened-source-hangar"+(world?"; survival full1111 packaged catalog":""));arrangeViewport(0);next();return null;
             }
             if(stage>=2 && stage<=7) {
                 if(CAPTURES.size()<stage-1) {if(ticks>=4)captureRequested=true;return null;}
@@ -119,7 +118,7 @@ public final class ArenaHangarClientTest implements ArenaSourceDialogScreen.Fram
                             p.stopRiding();p.teleportTo(p.getX()+10,p.getY(),p.getZ());
                             dev.capsulearena.battle.WorldMechService.forget(id);worldAction.complete(null);
                         }catch(Throwable e){worldAction.completeExceptionally(e);}});
-                    }else KeyMapping.click(ClientSetup.HANGAR_KEY.getKey());next();}
+                    }else mc.setScreen(new ArenaHangarScreen());next();}
                 else {
                     if(world) {
                         if(mc.level.getEntity(oldEntity)==null)throw new IllegalStateException("world deployment deleted old suit");
@@ -139,7 +138,7 @@ public final class ArenaHangarClientTest implements ArenaSourceDialogScreen.Fram
                 }return null;
             }
             if(stage==9) {
-                if(world && worldAction!=null){if(!worldAction.isDone())return null;worldAction.join();if(mc.player.getVehicle()!=null)return null;worldAction=null;KeyMapping.click(ClientSetup.HANGAR_KEY.getKey());return null;}
+                if(world && worldAction!=null){if(!worldAction.isDone())return null;worldAction.join();if(mc.player.getVehicle()!=null)return null;worldAction=null;mc.setScreen(new ArenaHangarScreen());return null;}
                 if(!(mc.screen instanceof ArenaHangarScreen nextScreen) || nextScreen==screen)return null;
                 if(!screen.panel().isClosed() || !nextScreen.panel().pressed().isEmpty())throw new IllegalStateException("screen lifetime leak");
                 screen=nextScreen;catalog=nextScreen.catalog();next();return null;
@@ -263,7 +262,7 @@ public final class ArenaHangarClientTest implements ArenaSourceDialogScreen.Fram
         try {
             var result=new JsonObject();result.addProperty("schemaVersion",1);result.addProperty("scenario",world?WORLD_SCENARIO:SCENARIO);
             result.addProperty("sessionId",System.getenv("MINECRAFT_MOD_TEST_SESSION_ID"));
-            result.addProperty("inputScope","synthetic-public-KeyMapping-and-Screen-callbacks-actual-C2S-S2C-no-hardware");
+            result.addProperty("inputScope","test-screen-callbacks-actual-C2S-S2C-no-hardware");
             result.addProperty("claimStatus",world?"survival-world-catalog-deploy-repair-destruction-not-full-combat-feel-or-native-parity":"creative-catalog-test-drive-only-not-all-modes-or-native-parity");
             result.addProperty("originalParityPassed",false);result.addProperty("allModesPlaytestPassed",false);
             result.addProperty("captureCount",CAPTURES.size());result.addProperty("cleanupPassed",cleanupPassed);

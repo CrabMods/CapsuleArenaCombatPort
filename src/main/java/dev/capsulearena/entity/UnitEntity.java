@@ -3,6 +3,7 @@ package dev.capsulearena.entity;
 import dev.capsulearena.network.PilotAutoLockPayload.Direction;
 
 import dev.capsulearena.content.ContentIdentity;
+import dev.capsulearena.combat.SourceHitWordRegistry;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -5846,6 +5847,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         if (getRiderPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
             int healWord = dev.capsulearena.combat.SourceHitWord.select(
                     0, true, false, false, 1.0f, 1.0f);
+            if (SourceHitWordRegistry.get(healWord) == null) return;
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                     new dev.capsulearena.network.HitWordPayload(
                             getId(), ally.getId(), healWord, 0,
@@ -15877,7 +15879,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
 
     /** Native0x20 shield-part crash word; not the ordinary attacker guard word. */
     private void publishSourceShieldCrashWord(){
-        if(level().isClientSide||attackFSM==null)return;
+        if(level().isClientSide||attackFSM==null||SourceHitWordRegistry.get(110008)==null)return;
         var slot=attackFSM.getWeaponSlot(getWeaponSlot());int power=slot==null?0:ArenaStatAdapter.toSourceDamage(slot.getDamageForCombo(0));
         // 688876/688936: own position, target=NULL, mode0, param7=1,
         // multiplier1, scale0. Crash bypasses690A00's local-owner-only gate.
@@ -15892,7 +15894,8 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         // Literal call: mode0, guard/healing/Crash=false, multiplier1, scale0.
         // The living-mob extension is the same explicit MC world adapter used
         // for ordinary contacts, not a claim of native NPC type-0x12 parity.
-        int word=dev.capsulearena.combat.SourceHitWord.select(0,false,false,false,getLastAttackAppliedScalar(),1f);
+        int word=SourceHitWordRegistry.displayGrid(dev.capsulearena.combat.SourceHitWord.select(0,false,false,false,getLastAttackAppliedScalar(),1f));
+        if (word == 0) return;
         Vec3 point=target instanceof UnitEntity victim?victim.getSourceCombatOrigin():target.getBoundingBox().getCenter();
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                 new dev.capsulearena.network.HitWordPayload(getId(),target.getId(),word,
@@ -15935,7 +15938,8 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         boolean guard=contactGuard!=null?contactGuard:sourceContactShieldFlag(target,slot,packet);
         float weak=packet instanceof dev.capsulearena.combat.SourceActorDamagePacket.Delivery actor?actor.affinity():target instanceof UnitEntity victim?getSourceDamageAffinity(victim):1f;
         var owned=feedback!=null?feedback:sourceAttackFeedbackSnapshot();
-        int word=owned.word(mode,guard,weak);
+        int word=SourceHitWordRegistry.displayGrid(owned.word(mode,guard,weak));
+        if (word == 0) return;
         sourceHitWordSequence++;
         lastSourceHitWordGuard=guard;
         if(clientCombatTestsEnabled())dev.capsulearena.test.ArenaRangedMultiClientTest.observeServerWord(

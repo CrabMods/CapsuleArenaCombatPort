@@ -8,7 +8,6 @@ import net.minecraft.client.*;
 import net.minecraft.world.level.GameType;
 import dev.capsulearena.CapsuleArena;
 import dev.capsulearena.battle.*;
-import dev.capsulearena.client.ClientSetup;
 import dev.capsulearena.client.hud.*;
 import dev.capsulearena.entity.UnitEntity;
 import dev.capsulearena.hud.SourceUiPanel;
@@ -19,7 +18,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** Registered B -> source callbacks -> real local C2S/S2C -> mount/results/replay.
+/** Isolated legacy room -> source callbacks -> real local C2S/S2C -> mount/results/replay.
  * Opponent is a SERVER-ONLY packet-sink fixture, NOT a second connected client.
  * Real framebuffer UI checks; battle visuals/multiplayer/native parity separate. */
 public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameObserver {
@@ -123,12 +122,11 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
             }
             switch(stage) {
                 case 0 -> {if(!setup.isDone())return null;setup.join();
-                    int key=ClientSetup.ROOM_KEY.getKey().getValue();
-                    ArenaKeyboardFixture.key(key,org.lwjgl.glfw.GLFW.GLFW_PRESS);
-                    ArenaKeyboardFixture.key(key,org.lwjgl.glfw.GLFW.GLFW_RELEASE);next();}
+                    ArenaKeyboardFixture.assertNoMenuShortcuts();
+                    ArenaRoomClient.open();next();}
                 case 1 -> {if(!(mc.screen instanceof ArenaRoomSetupScreen))return null;arrange(1280,720,2);
                     for(int i=0;i<(personal?SourceRoomRoster.supportedModes().size():SourceRoomRoster.supportedModes().indexOf(mode));i++)click("ModRightBtn");
-                    record("registered-B-opened-source-room-settings; selected raw"+mode+" via original button release callbacks");next();}
+                    record("test-opened-source-room-settings; selected raw"+mode+" via original button release callbacks");next();}
                 case 2 -> {if(!capture(1))return null;click("SettingOkBtn");next();}
                 case 3 -> {if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().phase()!=0)return null;
                     if(s.snapshot().mode()!=mode || s.snapshot().roomType()!=(personal?1:2))throw new IllegalStateException("public create mode/type identity lost");

@@ -65,6 +65,20 @@ public final class SourceHitWord {
         int id=modeRaw<1?(attackPowerScale<=1f?110001:110002):110003;
         return weak?id+11:id;
     }
+    /**
+     * A pack can provide just the ordinary HIT badge. A damage variant may
+     * use that badge, but healing, guards and shield breaks must not claim
+     * an ordinary hit. Zero means omit just this cosmetic notification.
+     */
+    static int displayGrid(int requested, java.util.function.IntPredicate available) {
+        if (available.test(requested)) return requested;
+        return switch (requested) {
+            case 110002, 110003, 110005, 110012, 110013, 110014 ->
+                    available.test(110001) ? 110001 : 0;
+            default -> 0;
+        };
+    }
+
     /** C690A00/C6958E0: source camera field11C is the existing orbit FOV in radians. */
     public static float scale(int weaponPowerRaw,double cameraDistanceRaw,float sourceFovRadians,boolean scoped) {
         if(!Double.isFinite(cameraDistanceRaw)||cameraDistanceRaw<0||!Float.isFinite(sourceFovRadians)||sourceFovRadians<=0)

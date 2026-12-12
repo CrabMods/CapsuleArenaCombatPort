@@ -4,6 +4,21 @@ import dev.capsulearena.content.ContentIdentity;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class SourceHitWordTest {
+    @Test void minimalPackRendersRepeatedDamageWithoutInventingOtherNotifications() {
+        java.util.function.IntPredicate hitOnly = id -> id == 110001;
+        for (float power : new float[]{1f, 1.25f}) {
+            for (int mode : new int[]{0, 1, 2, 3}) for (float affinity : new float[]{1f, .5f}) {
+                int word = SourceHitWord.select(mode, false, false, false, power, affinity);
+                assertEquals(110001, SourceHitWord.displayGrid(word, hitOnly));
+                assertEquals(word, SourceHitWord.displayGrid(word, id -> true));
+                assertEquals(0, SourceHitWord.displayGrid(word, id -> false));
+            }
+        }
+        for (int word : new int[]{110006, 110007, 110008, 110015, 110016}) {
+            assertEquals(0, SourceHitWord.displayGrid(word, hitOnly));
+            assertEquals(word, SourceHitWord.displayGrid(word, id -> true));
+        }
+    }
     @Test void shieldCrashIsAnAcceptedPositiveToZeroCapacityEventNotAGuardStun(){
         assertTrue(SourceHitWord.shieldCrashTransition(1,0,true));
         assertFalse(SourceHitWord.shieldCrashTransition(0,0,true));

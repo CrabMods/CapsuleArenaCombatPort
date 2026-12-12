@@ -584,7 +584,6 @@ public final class ArenaBareMetalBatchSession {
         ClientSetup.DISMOUNT_KEY.setDown(false);
         ClientSetup.DIVE_KEY.setDown(false);
         ClientSetup.ITEM_SHORTCUT_KEY.setDown(false);
-        ClientSetup.ROOM_KEY.setDown(false);
         ClientSetup.TAG_KEY.setDown(false);
         dev.capsulearena.client.ArenaTagClient.reset();
     }

@@ -14,6 +14,9 @@ public final class SourceHitWordRegistry {
     private static final Map<Integer,Profile> PROFILES=load();
     private SourceHitWordRegistry(){}
     public static Profile get(int id){return PROFILES.get(id);}
+    public static int displayGrid(int requested) {
+        return SourceHitWord.displayGrid(requested, PROFILES::containsKey);
+    }
     public static java.util.Collection<Profile> profiles(){return PROFILES.values();}
     private static Map<Integer,Profile> load(){
         try(var in=dev.capsulearena.content.PrivateContentStreams.open(("assets/"+ContentIdentity.namespace()+"/"+ContentIdentity.root()+"/runtime/hit_words.json"))){

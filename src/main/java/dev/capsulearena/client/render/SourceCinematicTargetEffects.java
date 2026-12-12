@@ -317,8 +317,8 @@ public final class SourceCinematicTargetEffects {
                 int word=-1;
                 if(localWord){
                     if(point==null)throw new IllegalStateException("type22 arrival word has no exact model common bounds");
-                    word=SourceHitWord.select(0,false,false,false,owner.getLastAttackAppliedScalar(),1);
-                    dev.capsulearena.client.hud.ArenaHitWordRenderer.receive(new dev.capsulearena.network.HitWordPayload(owner.getId(),victim.getId(),word,0,point,1.5f,owner.isSourceCameraScoped()));
+                    word=SourceHitWordRegistry.displayGrid(SourceHitWord.select(0,false,false,false,owner.getLastAttackAppliedScalar(),1));
+                    if (word != 0) dev.capsulearena.client.hud.ArenaHitWordRenderer.receive(new dev.capsulearena.network.HitWordPayload(owner.getId(),victim.getId(),word,0,point,1.5f,owner.isSourceCameraScoped()));
                 }
                 var live=STATES.get(owner.getUUID());var value=live==null?SourceCinematicTargetEffect.State.initial():live.value;
                 var row=new Observation(p,id,-1,"","literal-type22-A68-roster-arrival",owner.position(),victim.position(),null,point,value,arrival.selected(),arrival.weapon().getSourceWeaponId(),0,arrival.weapon().getSourceProfile().rangeTypeRaw(),"","delivery-arrival",-1,"");

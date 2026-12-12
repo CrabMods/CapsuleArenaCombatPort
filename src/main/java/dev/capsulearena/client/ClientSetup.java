@@ -54,12 +54,6 @@ public final class ClientSetup {
     public static final KeyMapping DISMOUNT_KEY = new KeyMapping(
             "key.capsulearena.dismount", GLFW.GLFW_KEY_RIGHT_SHIFT,
             "key.categories.capsulearena");
-    /** Minecraft-only hangar entry; does not change original battle controls. */
-    public static final KeyMapping HANGAR_KEY = new KeyMapping(
-            "key.capsulearena.hangar", GLFW.GLFW_KEY_G, "key.categories.capsulearena");
-    /** Explicit Minecraft practice room entry, separate from original battle keys. */
-    public static final KeyMapping ROOM_KEY = new KeyMapping(
-            "key.capsulearena.room", GLFW.GLFW_KEY_B, "key.categories.capsulearena");
     /** Original action D / K14: Tab release opens/closes the live Tag selector. */
     public static final KeyMapping TAG_KEY = new KeyMapping(
             "key.capsulearena.tag", GLFW.GLFW_KEY_TAB, "key.categories.capsulearena");
@@ -279,7 +273,6 @@ public final class ClientSetup {
                 machine.receiveSourceOwnerAxisMotion(payload);
         });
         dev.capsulearena.network.HangarClientBridge.install(dev.capsulearena.client.hud.ArenaHangarScreen::receive);
-        event.register(HANGAR_KEY);
         dev.capsulearena.network.RoomClientBridge.install(dev.capsulearena.client.hud.ArenaRoomClient::receive);
         dev.capsulearena.network.UnitDestructionClientBridge.install(SourceUnitDestructionVfx::receive);
         dev.capsulearena.network.PhaseEvadeClientBridge.install(payload -> {
@@ -316,7 +309,6 @@ public final class ClientSetup {
         dev.capsulearena.network.TagClientBridge.install(ArenaTagClient::receive);
         dev.capsulearena.network.GridClientBridge.install(ArenaGridClient::receive);
         event.register(TAG_KEY);
-        event.register(ROOM_KEY);
         event.register(TRANSFORM_KEY);
         event.register(SNIPER_SCOPE_KEY);
         event.register(DISMOUNT_KEY);
@@ -621,10 +613,6 @@ public final class ClientSetup {
 
         Minecraft mc = Minecraft.getInstance();
         dev.capsulearena.client.hud.ArenaRoomClient.tick();
-        while (ROOM_KEY.consumeClick()) if(mc.screen==null && mc.player!=null && mc.level!=null)
-            dev.capsulearena.client.hud.ArenaRoomClient.open();
-        while (HANGAR_KEY.consumeClick()) if (mc.screen==null && mc.player!=null && mc.level!=null)
-            mc.setScreen(new dev.capsulearena.client.hud.ArenaHangarScreen());
         UnitEntity currentPilotOwner = mc.player != null
                 && mc.player.getVehicle() instanceof UnitEntity g ? g : null;
         boolean directHandoff = pilotInputOwner != null && currentPilotOwner != null;

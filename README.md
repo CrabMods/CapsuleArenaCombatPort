@@ -14,10 +14,13 @@ In Creative mode, choose a mech in the Capsule Arena tab and right-click the gro
 
 ## Gameplay showcase
 
-[![Mecha combat in a Minecraft city at night](docs/media/bilibili-showcase.webp)](https://www.bilibili.com/video/BV1nbnb6BECp/)
+| [Watch in English on YouTube](https://www.youtube.com/watch?v=lkzFxe83Pkw) | [在 B 站观看中文版](https://www.bilibili.com/video/BV1GXyKzTEDg/) |
+|:---:|:---:|
+| [![A winged mech on a sunlit bridge in Minecraft](docs/media/capsule-arena-en.webp)](https://www.youtube.com/watch?v=lkzFxe83Pkw) | [![樱花桥上的机甲与夕阳光影](docs/media/capsule-arena-zh.webp)](https://www.bilibili.com/video/BV1GXyKzTEDg/) |
 
-[Watch 我把SD敢达搬进了MC! on Bilibili](https://www.bilibili.com/video/BV1nbnb6BECp/).
-The still is taken from the development showcase at 5:15.
+The trailer shows scripted gameplay with shaders and AI pilots. Big Blue, Reset Dragon, Kurohane and Corona are included in the public release. The Gundam units shown in the video are not included.
+
+本片为开启光影后的游戏实录，由脚本与 AI 操控。公开版内置蓝色大肥鱼、重置神龙、黑羽女仆和封神骑士。视频里的高达机体资源包不随框架分发。
 
 ## Development
 

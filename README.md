@@ -1,9 +1,8 @@
 # Capsule Arena Combat Port
 
-Capsule Arena is a mecha combat framework for Minecraft Java 1.21.1 and
-NeoForge. It models actors, moves, weapons, and presentation through
-external content packs. The project draws on compatibility research
-with SD Gundam Online.
+**Capsule Arena Combat Port** is the first released module of [SD Craft](https://crabmods.com/#research), a Minecraft mecha project inspired by SD Gundam Online. The framework runs on Minecraft Java 1.21.1 with NeoForge. It loads mechs, moves, weapons and effects from content packs. The hangar, battle rooms, missions and AI practice are planned as separate mods.
+
+**Capsule Arena Combat Port** 是 [SD Craft 机甲项目](https://crabmods.com/#research) 首个发布的模块，负责机体操控、战斗和自定义内容加载。机库、对战房间、任务系统和 AI 对练计划由独立模组提供。
 
 ## Try the built-in mechs
 

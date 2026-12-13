@@ -54,9 +54,6 @@ public final class ClientSetup {
     public static final KeyMapping DISMOUNT_KEY = new KeyMapping(
             "key.capsulearena.dismount", GLFW.GLFW_KEY_RIGHT_SHIFT,
             "key.categories.capsulearena");
-    /** Original action D / K14: Tab release opens/closes the live Tag selector. */
-    public static final KeyMapping TAG_KEY = new KeyMapping(
-            "key.capsulearena.tag", GLFW.GLFW_KEY_TAB, "key.categories.capsulearena");
     /** Original action slot 19 / database K20: physical V DiveControl. */
     public static final KeyMapping DIVE_KEY = new KeyMapping(
             "key.capsulearena.dive", GLFW.GLFW_KEY_V, "key.categories.capsulearena");
@@ -273,7 +270,6 @@ public final class ClientSetup {
                 machine.receiveSourceOwnerAxisMotion(payload);
         });
         dev.capsulearena.network.HangarClientBridge.install(dev.capsulearena.client.hud.ArenaHangarScreen::receive);
-        dev.capsulearena.network.RoomClientBridge.install(dev.capsulearena.client.hud.ArenaRoomClient::receive);
         dev.capsulearena.network.UnitDestructionClientBridge.install(SourceUnitDestructionVfx::receive);
         dev.capsulearena.network.PhaseEvadeClientBridge.install(payload -> {
             var level = net.minecraft.client.Minecraft.getInstance().level;
@@ -306,9 +302,6 @@ public final class ClientSetup {
         dev.capsulearena.network.HitWordClientBridge.install(dev.capsulearena.client.hud.ArenaHitWordRenderer::receive);
         dev.capsulearena.network.UnitKillNoticeClientBridge.install(dev.capsulearena.client.hud.ArenaPersonaHudRenderer::receiveKill);
         dev.capsulearena.network.ActorContactTraceClientBridge.install(dev.capsulearena.client.renderer.ArenaProjectileRenderer::receiveActorContactTrace);
-        dev.capsulearena.network.TagClientBridge.install(ArenaTagClient::receive);
-        dev.capsulearena.network.GridClientBridge.install(ArenaGridClient::receive);
-        event.register(TAG_KEY);
         event.register(TRANSFORM_KEY);
         event.register(SNIPER_SCOPE_KEY);
         event.register(DISMOUNT_KEY);
@@ -540,8 +533,6 @@ public final class ClientSetup {
         ArenaBattleHudRenderer.render(
                 event.getGuiGraphics(), machine,
                 event.getPartialTick().getGameTimeDeltaPartialTick(false));
-        dev.capsulearena.client.hud.ArenaTagHudRenderer.render(event.getGuiGraphics());
-        dev.capsulearena.client.hud.ArenaGridHudRenderer.render(event.getGuiGraphics());
         if (framebufferHudTest) {
             dev.capsulearena.test.ArenaBareMetalHudRenderTest.afterHudRender(
                     event.getGuiGraphics(), machine);
@@ -578,10 +569,7 @@ public final class ClientSetup {
         dev.capsulearena.client.renderer.SourceLiveUnitModelRegistry.close();
         dev.capsulearena.client.render.SourceCinematicTargetEffects.clear();
         dev.capsulearena.client.render.SourceTerrainDecalRuntime.clear();
-        ArenaTagClient.reset();
-        ArenaGridClient.reset();
         dev.capsulearena.client.input.SourcePilotKeyTransitions.clear();
-        dev.capsulearena.client.hud.ArenaRoomClient.reset();
         synchronizePilotInputOwner(null, null);
         if (savedCameraType != null) {
             Minecraft.getInstance().options.setCameraType(savedCameraType);
@@ -612,15 +600,12 @@ public final class ClientSetup {
         dev.capsulearena.client.camera.ArenaCameraController.tick();
 
         Minecraft mc = Minecraft.getInstance();
-        dev.capsulearena.client.hud.ArenaRoomClient.tick();
         UnitEntity currentPilotOwner = mc.player != null
                 && mc.player.getVehicle() instanceof UnitEntity g ? g : null;
         boolean directHandoff = pilotInputOwner != null && currentPilotOwner != null;
         boolean pilotChanged = synchronizePilotInputOwner(mc.player, currentPilotOwner);
         if (pilotChanged && currentPilotOwner == null) ArenaBattleHudRenderer.releasePilotMap();
         dev.capsulearena.client.hud.ArenaScopeOverlayRenderer.tick(currentPilotOwner);
-        ArenaTagClient.tick();
-        ArenaGridClient.tick();
         if (mc.player == null) return;
 
         boolean piloting = mc.player.getVehicle() instanceof UnitEntity;

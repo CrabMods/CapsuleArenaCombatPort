@@ -5,7 +5,29 @@ NeoForge. It models actors, moves, weapons, and presentation through
 external content packs. The project draws on compatibility research
 with SD Gundam Online.
 
-## Try the built-in mechs
+## Modular development build / 本地模块版
+
+The framework keeps its existing mod ID and four built-in mechs. The two optional add-ons use the framework independently. Install matching development builds on both sides. The older standalone release below predates this API.
+
+| Installed components | Features |
+| --- | --- |
+| Combat Port | Creative placement, piloting, combat and content packs |
+| Combat Port + Capsule Arena | B opens rooms with team, personal, deathmatch, leader, Grid and Tag modes |
+| Combat Port + Capsule Arena AI | World practice through `/capsuleai start 90001 90002 medium` and `/capsuleai stop` |
+| All three | AI practice in the room browser, including cooperative teams |
+
+只装框架可直接放置四台内置机体。加装 Capsule Arena 后用 B 建房。加装 Capsule Arena AI 后可在世界中直接对练。三者同时安装可在房间中与朋友一起挑战 AI。G 保持停用。
+
+For third-party gameplay see [adding a mode / 第三方玩法接入](docs/framework/ADDING_A_MODE.md). Keep the three checkouts in sibling directories named `CapsuleArenaCombatPort`, `CapsuleArena` and `CapsuleArenaAI`. Build from this root on Java 21.
+
+```powershell
+.\gradlew.bat :jar -PcoreOnly
+.\gradlew.bat :verifySplit
+```
+
+The first task builds the framework alone. The second builds all three archives, compiles integration fixtures, runs the focused rules, API and pilot tests, then uses Python 3 to inspect class boundaries and embedded assets. The complete historical test suite also needs its matching reference inputs.
+
+## Try the previous standalone release
 
 Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.64) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
 In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar and room shortcuts are inactive in this version.

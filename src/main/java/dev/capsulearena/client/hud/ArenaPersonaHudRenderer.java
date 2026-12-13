@@ -96,7 +96,7 @@ public final class ArenaPersonaHudRenderer {
                 unit.getSourceSpReportedDamageRaw(), state.healthFraction(), unit.getSourceAmmoResetsUsed());
     }
 
-    static ResourceLocation texture(HudPersona persona) {
+    public static ResourceLocation texture(HudPersona persona) {
         return ResourceLocation.fromNamespaceAndPath(ContentIdentity.namespace(),
                 ("textures/"+ContentIdentity.root()+"/hud/") + persona.atlas() + ".png");
     }

@@ -37,14 +37,14 @@ public final class SourceMapSupports {
         bindings = Map.copyOf(carriers);
     }
 
-    ContentId at(ServerLevel level, BlockPos position) {
+    public ContentId at(ServerLevel level, BlockPos position) {
         var binding = bindings.get(position);
         return binding != null && level.hasChunkAt(position)
                 && BuiltInRegistries.BLOCK.getKey(level.getBlockState(position).getBlock()).equals(binding.block())
                 ? binding.support() : null;
     }
 
-    static SourceMapSupports configured(ServerLevel level) {
+    public static SourceMapSupports configured(ServerLevel level) {
         String root=System.getProperty("capsulearena.battleMapPacks","");
         if (root.isBlank()) return null;
         try {

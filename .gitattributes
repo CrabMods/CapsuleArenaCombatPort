@@ -22,3 +22,6 @@ scripts/verify_private_content.py text eol=lf
 
 # Tracked framework component map; keep the exact bytes it was imported with.
 framework/system-map.json text eol=lf
+
+# Pack manifests authenticate the exact bytes on all platforms.
+builtin/default-packs/** -text

@@ -22,7 +22,7 @@ public final class CreativeHangarService {
         var old=OWNED.get(player.getUUID()); int status=0;
         var entry=SourceUnitCatalog.bundled().entry(request.unitId());
         if (!player.isCreative() || !player.isAlive() || player.isSpectator()) status=1;
-        else if (SourceRoomService.isMember(player)) status=3;
+        else if (dev.capsulearena.api.CombatModes.occupied(player)) status=3;
         else if (entry==null || !entry.catalogEnabled() || UnitRegistry.getUnit(Integer.toString(request.unitId()))==null) status=2;
         else if (player.getVehicle()!=null && (old==null || player.getVehicle()!=old.suit)) status=3;
         else if (old!=null && (old.suit.hasSourceRoomBinding() || old.suit.getPassengers().stream().anyMatch(p -> p!=player))) status=3;

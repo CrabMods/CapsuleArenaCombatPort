@@ -30,7 +30,7 @@ public final class WorldMechService {
         if (previous != null && previous.reply().request().equals(request.request()))
             return previous.reply().unitId() == request.unitId() ? previous.reply() : reply(request, 2, -1);
         if (!player.isAlive() || player.isSpectator()) return reply(request, 1, -1);
-        if (SourceRoomService.isMember(player) || player.getVehicle() != null) return reply(request, 3, -1);
+        if (dev.capsulearena.api.CombatModes.occupied(player) || player.getVehicle() != null) return reply(request, 3, -1);
         var hand = kitHand(player);
         if (hand == null) return reply(request, 8, -1);
         if (SourceUnitCatalog.world().entry(request.unitId()) == null

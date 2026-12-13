@@ -516,3 +516,60 @@ tasks.named('jar', Jar).configure {
     from(layout.buildDirectory.dir('generated/builtin-packs-index'))
     from(builtinPacksDir) { into 'META-INF/capsulearena/builtin-packs' }
 }
+
+// Compile cross-mod fixtures separately. Production jar never sees add-on classes.
+def arenaProjects = [findProject(':CapsuleArena'),findProject(':CapsuleArenaAI')].findAll { it != null }
+sourceSets.main.java.srcDir 'src/standalone/java'
+if (arenaProjects.size()==2) {
+    arenaProjects.each { ext -> dependencies.add('testImplementation',project(ext.path)) }
+    sourceSets.test.java.srcDir 'src/integrationTest/java'
+    sourceSets {
+        arenaIntegration {
+            java.srcDir 'src/integration/java'
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + sourceSets.test.compileClasspath
+        }
+    }
+    tasks.named('check').configure { dependsOn tasks.named('compileArenaIntegrationJava') }
+
+    def modeChecks = tasks.register('testArenaRules', Test) {
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        useJUnitPlatform()
+        filter {
+            includeTestsMatching '*MatchSessionTest'
+            includeTestsMatching '*SourceGridSelectionRuntimeTest'
+            includeTestsMatching '*SourceTagInputStateTest'
+            includeTestsMatching '*SourceLeaderSelectionRuntimeTest'
+            includeTestsMatching '*SourceTagSwitchRuntimeTest'
+            includeTestsMatching '*PracticeBotPlannerTest'
+            includeTestsMatching '*SourceWave0151RegressionTest'
+            includeTestsMatching '*BuiltinMatchMatrixTest'
+        }
+    }
+    def modeApi = tasks.register('testModeRegistration', Test) {
+        testClassesDirs = sourceSets.engineContractTest.output.classesDirs
+        classpath = sourceSets.engineContractTest.runtimeClasspath
+        useJUnitPlatform()
+        filter { includeTestsMatching '*CombatModesTest' }
+    }
+    def coreArchive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def packages = arenaProjects.collect { it.layout.buildDirectory.dir('libs') }
+    tasks.register('verifySplit', Exec) {
+        group = 'verification'
+        description = 'Check add-on boundaries, public unit combinations, rules, pilot policies and mode registration.'
+        dependsOn 'jar',modeChecks,modeApi,'compileArenaIntegrationJava',':CapsuleArena:jar',':CapsuleArenaAI:jar',':CapsuleArenaAI:test'
+        def code = providers.provider { 'python' }
+        def auditFile = layout.projectDirectory.file('tools/verify_split.py')
+        inputs.file(auditFile)
+        doFirst {
+            def addons = packages.collect { it.get().asFileTree.matching { include '*.jar' }.singleFile }
+            commandLine code.get(),auditFile.asFile,coreArchive.get().asFile,addons[0],addons[1]
+        }
+    }
+}
+if(file('.minecraft-mod-testing/gradle/minecraft-mod-testing.gradle').isFile()) {
+    apply from: '.minecraft-mod-testing/gradle/minecraft-mod-testing.gradle'
+    tasks.matching { it.name in ['testArenaRules','testModeRegistration','verifySplit'] }.configureEach {
+        dependsOn 'minecraftModTestingEnsure'
+    }
+}

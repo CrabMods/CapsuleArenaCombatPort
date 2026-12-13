@@ -3,7 +3,7 @@ package dev.capsulearena.showcase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import dev.capsulearena.battle.SourceAiMatchController;
+import dev.capsulearena.api.PracticeMatch;
 import dev.capsulearena.battle.SourceRoomUnitBanks;
 import dev.capsulearena.client.ClientSetup;
 import dev.capsulearena.data.UnitRegistry;
@@ -590,7 +590,7 @@ final class ArenaShowcaseShots {
     static List<Scene> duel() {
         return List.of(scene("unit10001-vs-unit11063", (p, level, floor, c) -> {
             c.centre(floor);
-            var m = new SourceAiMatchController(level, 240, 2); c.match = m;
+            var m = PracticeMatch.create(level, 240, 2); c.match = m;
             var me = m.spawn(p.getUUID(), 1, "10001", SourceRoomUnitBanks.forms(10001, 11), new Vec3(c.ax, c.ay, c.az - 12), 0f);
             var bot = m.spawnPracticeBot(UUID.randomUUID(), 2, "11063", SourceRoomUnitBanks.forms(11063, 11), new Vec3(c.ax, c.ay, c.az + 12), 180f);
             if (me == null || bot == null) throw new IllegalStateException("AI match seats denied");
@@ -607,7 +607,7 @@ final class ArenaShowcaseShots {
     static List<Scene> battle() {
         return List.of(scene("2v2", (p, level, floor, c) -> {
             c.centre(floor);
-            var m = new SourceAiMatchController(level, 240, 4); c.match = m;
+            var m = PracticeMatch.create(level, 240, 4); c.match = m;
             var me = m.spawn(p.getUUID(), 1, "10001", SourceRoomUnitBanks.forms(10001, 11), new Vec3(c.ax - 3, c.ay, c.az - 14), 0f);
             var ally = m.spawnPracticeBot(UUID.randomUUID(), 1, "12001", SourceRoomUnitBanks.forms(12001, 11), new Vec3(c.ax + 4, c.ay, c.az - 14), 0f);
             var e1 = m.spawnPracticeBot(UUID.randomUUID(), 2, "11063", SourceRoomUnitBanks.forms(11063, 11), new Vec3(c.ax - 4, c.ay, c.az + 14), 180f);
@@ -628,7 +628,7 @@ final class ArenaShowcaseShots {
      * direct damage, forced idle or artificial cooldown changes in the take. */
     static List<Scene> continuous() {
         var player=scene("player-duel",(p,level,floor,c)->{
-            c.centre(floor);var match=new SourceAiMatchController(level,240,2);c.match=match;
+            c.centre(floor);var match=PracticeMatch.create(level,240,2);c.match=match;
             match.enablePracticeSpecials();
             var me=match.spawn(p.getUUID(),1,"10001",SourceRoomUnitBanks.forms(10001,11),new Vec3(c.ax,c.ay,c.az-10),0);
             var enemy=match.spawnPracticeBot(UUID.randomUUID(),2,"11063",SourceRoomUnitBanks.forms(11063,11),new Vec3(c.ax,c.ay,c.az+10),180);
@@ -643,7 +643,7 @@ final class ArenaShowcaseShots {
             return c.finishContinuous(t);
         }).warm(40);
         var spectator=scene("spectator-2v2",(p,level,floor,c)->{
-            c.centre(floor);var match=new SourceAiMatchController(level,240,4);c.match=match;
+            c.centre(floor);var match=PracticeMatch.create(level,240,4);c.match=match;
             match.enablePracticeSpecials();
             String[] names={"a","b","x","y"},units={"17025","10001","11063","14004"};
             for(int i=0;i<4;i++) {

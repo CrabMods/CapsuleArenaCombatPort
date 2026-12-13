@@ -28,12 +28,12 @@ public final class SourceMapHazards {
         }).toList();
     }
 
-    boolean touches(AABB body) {
+    public boolean touches(AABB body) {
         return zones.stream().anyMatch(zone -> intersects(zone, body));
     }
 
     /** Permit evacuation from an existing overlap. A new or continuing overlap blocks the edge. */
-    boolean blocks(AABB body, Vec3 displacement) {
+    public boolean blocks(AABB body, Vec3 displacement) {
         var end = body.move(displacement);
         var center = body.getCenter();
         for (var zone : zones) {
@@ -72,7 +72,7 @@ public final class SourceMapHazards {
         return true;
     }
 
-    static SourceMapHazards configured(ServerLevel level) {
+    public static SourceMapHazards configured(ServerLevel level) {
         String root = System.getProperty("capsulearena.battleMapPacks", "");
         if (root.isBlank()) return null;
         try {

@@ -41,8 +41,7 @@ public abstract class KeyboardHandlerMixin implements SourceKeyboardTestAccess {
     private void capsulearena$sourceKey(long window,int key,int scan,int action,int modifiers,CallbackInfo ci) {
         if(dev.capsulearena.test.UnattendedClientTestMode.enabled() && !capsulearena$injectedKey) {ci.cancel();return;}
         var mc=Minecraft.getInstance();if(window!=mc.getWindow().getWindow())return;
-        if(dev.capsulearena.client.ArenaGridClient.key(key,scan,action)){ci.cancel();return;}
-        if(dev.capsulearena.client.ArenaTagClient.key(key,scan,action)){ci.cancel();return;}
+        if(dev.capsulearena.api.CombatInput.intercept(key,scan,action)){ci.cancel();return;}
         ArenaSniperKeyInput.key(key,scan,action);
         if(mc.player==null || mc.screen!=null || !(mc.player.getVehicle() instanceof UnitEntity g)) {
             dev.capsulearena.client.input.SourcePilotKeyTransitions.clear();

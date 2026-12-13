@@ -1,17 +1,10 @@
 # Imported AI policies
 
-AI practice rooms run on the server. Open the room menu with **B**, select the AI
-practice mode and choose a unit. In the lobby, the host presses **D** to cycle
-Easy, Medium and Hard. The selected difficulty is replicated to the room and
-retained for the round. Changing it clears readiness and advances the room
-revision. Start, replay and leave use the existing room controls.
+The optional Capsule Arena AI mod supplies the original planning and scripting implementations. It registers a practice provider through the [combat API](ADDING_A_MODE.md). The base framework remains playable on its own.
 
-Install the same AI pack collection on the server and clients through
-`capsulearena/content-roots.txt`, then restart both processes. The collection
-contains hashed `host_data` policy members and a `table_fragment` publishing
-those documents to `runtime/ai_policies.json`. Optional room labels and their
-textures use the ordinary external resource pack. The framework consumes the
-selected collection without a source repository or exporter dependency.
+In Creative mode with the framework and AI installed, start a world duel with `/capsuleai start 90001 90002 medium` and return with `/capsuleai stop`. With the Capsule Arena rooms add-on as well, press **B**, choose AI practice, pick a unit, set the difficulty and launch. The host can change difficulty in the lobby. Doing so clears readiness and advances the room revision.
+
+All three tactical profiles are bundled in Capsule Arena AI. An explicit operator-selected folder or a content collection providing `runtime/ai_policies.json` takes precedence. No extra media or scripts are needed for the defaults.
 
 Each policy uses the profile `combatcontent:tactical-ai/1` and declares its own
 identity, difficulty, target selector, attack interval, visibility memory,
@@ -110,10 +103,4 @@ it can steer after launch and resumes the route only once it lands.
 地图摆放记录绑定维度、原点和比例。AI 会检查起跳路径和落脚点，在支持的地形上
 起跳后可以调整方向，实际落地后才继续原来的路线。
 
-机器人在服务器执行。按 **B** 打开房间菜单，选择 AI 对练并选机，房主在准备界面按
-**D** 切换简单、普通和困难。三档策略通过外部协议包加载，机器人使用现有的移动、
-换武器和攻击入口。视线被遮挡后只保留最后观察到的位置。弹药、伤害、硬直和变形
-继续由机体原有规则处理。服主可用 `capsulearena.ai.script.easy`、
-`capsulearena.ai.script.medium` 和 `capsulearena.ai.script.hard` 为指定难度绑定
-外部 Lua 包。服务端开局前校验脚本哈希、回调以及机体配置。每场对局独立执行脚本，
-攻击、换武器和移动继续走正常的战斗控制器。
+机器人在服务端执行。安装框架和 AI 后即可用命令对练。再安装竞技场后，按 B 进入 AI 对练房，房主在选机界面切换难度。AI 自带三档策略，外部策略与脚本仍可选。移动、弹药、命中、伤害、硬直和变形由框架统一处理。

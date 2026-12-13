@@ -20,3 +20,12 @@ project(':gltf-content-converter').projectDir = file('framework/gltf-content-con
 // Offline optional compatibility tool. The host/protocol never depend on it.
 include 'legacy-model-converter'
 project(':legacy-model-converter').projectDir = file('tools/legacy-model-converter')
+
+// Sibling add-ons are optional. No bundled copies.
+['CapsuleArena','CapsuleArenaAI'].each { name ->
+    def sibling = file("../$name")
+    if (new File(sibling,'build.gradle').isFile() && !providers.gradleProperty('coreOnly').isPresent()) {
+        include name
+        project(":$name").projectDir = sibling
+    }
+}

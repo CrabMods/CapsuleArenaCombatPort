@@ -80,29 +80,7 @@ public final class ArenaNetwork {
         event.registrar(PROTOCOL_VERSION).playToClient(
                 CustomCriticalEffectPayload.TYPE, CustomCriticalEffectPayload.STREAM_CODEC,
                 (payload,context) -> context.enqueueWork(() -> CustomCriticalEffectClientBridge.receive(payload)));
-        event.registrar(PROTOCOL_VERSION).playToServer(GridSelectPayload.TYPE,GridSelectPayload.STREAM_CODEC,
-                (payload,context)->context.enqueueWork(()->{
-                    if(context.player() instanceof net.minecraft.server.level.ServerPlayer player)
-                        dev.capsulearena.battle.SourceGridNetwork.handle(player,payload);
-                })
-        ).playToClient(GridSnapshotPayload.TYPE,GridSnapshotPayload.STREAM_CODEC,
-                (payload,context)->context.enqueueWork(()->GridClientBridge.receive(payload))
-        ).playToServer(TagSelectPayload.TYPE,TagSelectPayload.STREAM_CODEC,
-                (payload,context)->context.enqueueWork(()->{
-                    if(context.player() instanceof net.minecraft.server.level.ServerPlayer player)
-                        dev.capsulearena.battle.SourceTagNetwork.handle(player,payload);
-                })
-        ).playToClient(TagSnapshotPayload.TYPE,TagSnapshotPayload.STREAM_CODEC,
-                (payload,context)->context.enqueueWork(()->TagClientBridge.receive(payload))
-        ).playToServer(RoomActionPayload.TYPE,RoomActionPayload.STREAM_CODEC,
-                (payload,context) -> context.enqueueWork(() -> {
-                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player)
-                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-                                dev.capsulearena.battle.SourceRoomService.handle(player,payload));
-                })
-        ).playToClient(RoomSnapshotPayload.TYPE,RoomSnapshotPayload.STREAM_CODEC,
-                (payload,context) -> context.enqueueWork(() -> RoomClientBridge.receive(payload))
-        ).playToServer(
+        event.registrar(PROTOCOL_VERSION).playToServer(
                 HangarSelectPayload.TYPE,HangarSelectPayload.STREAM_CODEC,
                 (payload,context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer player)

@@ -821,7 +821,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     /** Last server-side input snapshot consumed by MovementFSM and animation sync. */
     private InputState serverMovementInput = InputState.NEUTRAL;
     // Opt-in owned MC practice actor. Never persisted or granted by client packets.
-    private dev.capsulearena.battle.SourceAiMatchController practiceBotController;
+    private dev.capsulearena.api.PracticeMatch practiceBotController;
     private final dev.combatcontent.runtime.AiCombatReceipts aiCombatReceipts=new dev.combatcontent.runtime.AiCombatReceipts();
     /** Ordered source-time observations only; these counters never grant an action. */
     public long sourceAiClockMillis(){
@@ -2214,10 +2214,10 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
             if (ammoResetsUsed < 0) throw new IllegalArgumentException("ammo resets used");
         }
     }
-    public SourceTagSortieState captureSourceTagSortie(dev.capsulearena.battle.SourceTagMatchController owner) {
+    public SourceTagSortieState captureSourceTagSortie(dev.capsulearena.battle.SourceBattleMatchController owner) {
         return captureSourceTagSortie(owner,0);
     }
-    public SourceTagSortieState captureSourceTagSortie(dev.capsulearena.battle.SourceTagMatchController owner,int shieldRepairWord) {
+    public SourceTagSortieState captureSourceTagSortie(dev.capsulearena.battle.SourceBattleMatchController owner,int shieldRepairWord) {
         if(level().isClientSide || owner != sourceDeathMatchController) throw new IllegalStateException("foreign tag owner");
         var rows = new java.util.LinkedHashMap<String, java.util.List<SourceWeaponBank.SlotState>>();
         var shields = new java.util.LinkedHashMap<String,Float>();
@@ -2226,14 +2226,14 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
             var profile=UnitRegistry.getUnit(form).getGuardProfile();
             var guard=bank.guardState(profile);
             int raw=dev.capsulearena.data.ArenaStatAdapter.toSourceDamage(guard.getGuardHp());
-            int repaired=(int)dev.capsulearena.battle.SourceTagSwitchRuntime.repairedShield(raw,profile.capacityRaw(),shieldRepairWord);
+            int repaired=(int)dev.capsulearena.battle.SourceBattleLifeRuntime.repairedShield(raw,profile.capacityRaw(),shieldRepairWord);
             shields.put(form,dev.capsulearena.data.ArenaStatAdapter.toMinecraftDamage(repaired));
         });
         return new SourceTagSortieState(rows,shields,getSourceAmmoResetsUsed());
     }
     /** Conservative MC admission until the entire local 0067CD90 gate and tag
      * animation are signed: do not interrupt attacks/controlled targets/actors. */
-    public boolean canParkSourceTagSortie(dev.capsulearena.battle.SourceTagMatchController owner) {
+    public boolean canParkSourceTagSortie(dev.capsulearena.battle.SourceBattleMatchController owner) {
         return !level().isClientSide && owner == sourceDeathMatchController && isAlive()
                 && isSourceMatchCombatActive() && !isSourceRespawning()
                 && pendingTransformUnitId == null && getTransformAnimationAction().isBlank()
@@ -2242,13 +2242,19 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                 && remoteMeleeRuntime.getActiveActorCount(level()) == 0;
     }
     /** Server-only authority lookup; never recover ownership from saved NBT. */
-    public dev.capsulearena.battle.SourceTagMatchController sourceTagController() {
-        return !level().isClientSide && sourceDeathMatchController instanceof dev.capsulearena.battle.SourceTagMatchController tag ? tag:null;
+    /** The server owns the association. Selectors must check the actual passenger as well. */
+    public dev.capsulearena.battle.SourceBattleMatchController combatMode() {
+        return level().isClientSide ? null : sourceDeathMatchController;
     }
-    public dev.capsulearena.battle.SourceGridMatchController sourceGridController() {
-        return !level().isClientSide && sourceDeathMatchController instanceof dev.capsulearena.battle.SourceGridMatchController grid ? grid:null;
+    private dev.capsulearena.battle.SourceBattleMatchController sourceTagController() {
+        var match=combatMode();
+        return match!=null && match.supportsVoluntarySwitch() ? match : null;
     }
-    public boolean installSourceTagSortie(dev.capsulearena.battle.SourceTagMatchController owner,
+    private dev.capsulearena.battle.SourceBattleMatchController sourceGridController() {
+        var match=combatMode();
+        return match!=null && match.supportsRespawnSelection() ? match : null;
+    }
+    public boolean installSourceTagSortie(dev.capsulearena.battle.SourceBattleMatchController owner,
                                           String root, @Nullable SourceTagSortieState state) {
         return installSourceTagSortie(owner, root, state, true);
     }
@@ -2267,7 +2273,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
      * alternate bank (0x667257). No weapon state is kept for a sortie's next
      * turn. A respawn of the same sortie keeps the banks CUnit::Add left. The
      * shields parked per sortie are the server's own persistence. */
-    public boolean installSourceTagSortie(dev.capsulearena.battle.SourceTagMatchController owner,
+    public boolean installSourceTagSortie(dev.capsulearena.battle.SourceBattleMatchController owner,
                                           String root, @Nullable SourceTagSortieState state, boolean deckChange) {
         if(level().isClientSide || owner != sourceDeathMatchController || UnitRegistry.getUnit(root) == null) return false;
         var rootDefinition = SourceWeaponBank.definition(root);
@@ -3061,7 +3067,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
 
     /** Owner-only raw6 899 dead selection; no client-selected deadline change.
      * Controller already installed its allocation before this synchronous reset. */
-    public boolean completeSourceGridSelection(dev.capsulearena.battle.SourceGridMatchController owner,
+    public boolean completeSourceGridSelection(dev.capsulearena.battle.SourceBattleMatchController owner,
                                                java.util.UUID round,int sequence) {
         if(owner==null || owner!=sourceGridController() || !isSourceMatchCombatActive()
                 || sourceBattleRespawnRoom==null || sourceBattleRespawnRoom.roomModeByteRaw()!=6
@@ -3107,7 +3113,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         sourceBattleRespawnVehiclePilot = null;
     }
 
-    public void bindSourceDeathMatchController(dev.capsulearena.battle.SourceDeathMatchController controller) {
+    public void bindSourceDeathMatchController(dev.capsulearena.battle.SourceBattleMatchController controller) {
         bindSourceBattleMatchController(controller);
     }
 
@@ -5244,7 +5250,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
 
     /** Source action 8 shortcut or selected-slot-4 primary press. */
     public boolean tryUseSourceCombatItem() {
-        if (sourceDeathMatchController instanceof dev.capsulearena.battle.SourceLeaderMatchController)
+        if (sourceDeathMatchController != null && sourceDeathMatchController.usesLeaderItems())
             return tryUseSourceCombatItem(SourceCombatItemMode.LEADER_MATCH);
         return tryUseSourceCombatItem(SourceCombatItemMode.NORMAL);
     }
@@ -5252,7 +5258,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     /** Mode-explicit entry used by source mission/death/grid fixtures. */
     public boolean tryUseSourceCombatItem(SourceCombatItemMode mode) {
         if (isSourcePhaseEvadeActive()) return false;
-        if (sourceDeathMatchController instanceof dev.capsulearena.battle.SourceLeaderMatchController
+        if (sourceDeathMatchController != null && sourceDeathMatchController.usesLeaderItems()
                 && (mode != SourceCombatItemMode.LEADER_MATCH || !isSourceMatchCombatActive() || !isAlive())) return false;
         if (level().isClientSide || isSourceRespawning()
                 || isSourceCombatItemActionActive() || attackFSM == null
@@ -5499,8 +5505,8 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     }
 
     private void applySourceLeaderRoleSwap() {
-        if (sourceDeathMatchController instanceof dev.capsulearena.battle.SourceLeaderMatchController leader) {
-            leader.tryTakeMark(this);
+        if (sourceDeathMatchController != null && sourceDeathMatchController.usesLeaderItems()) {
+            sourceDeathMatchController.tryTakeMark(this);
             return;
         }
         if (isSourceLeader()) return;
@@ -6359,7 +6365,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     public int getLockedTargetId() { return entityData.get(LOCKED_TARGET_ID); }
 
     /** Script-room lock requests use the same qualified target carrier as a pilot. */
-    public void requestAiTarget(dev.capsulearena.battle.SourceAiMatchController match, @Nullable UnitEntity target) {
+    public void requestAiTarget(dev.capsulearena.api.PracticeMatch match, @Nullable UnitEntity target) {
         if (level().isClientSide || practiceBotController != match || !match.ownsPracticeBot(this)) return;
         if (target == null) {
             entityData.set(LOCKED_TARGET_ID, -1);
@@ -10085,7 +10091,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     private dev.capsulearena.movement.SourceMapFlight.Status sourceMapFlightStatus =
             dev.capsulearena.movement.SourceMapFlight.Status.IDLE;
 
-    public boolean beginSourceMapFlight(dev.capsulearena.battle.SourceAiMatchController owner, Vec3 step, int updates,
+    public boolean beginSourceMapFlight(dev.capsulearena.api.PracticeMatch owner, Vec3 step, int updates,
                                          @Nullable dev.capsulearena.movement.SourceMapFlight.Arrival arrival) {
         if (level().isClientSide || owner == null || owner != practiceBotController
                 || !owner.ownsPracticeBot(this) || !isAlive() || isVehicle() || !isSourceMatchCombatActive()
@@ -15666,7 +15672,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                         target.getId(),target.getUUID(),aiAction,aiCombo,sourceAiClockMillis()));
             if(target instanceof UnitEntity victim)
                 victim.currentAiCombatReceipts().incoming(new dev.combatcontent.runtime.AiCombatReceipts.Incoming(
-                        getId(),getUUID(),new dev.combatcontent.runtime.DefensiveAiTactics.Vector(
+                        getId(),getUUID(),new dev.combatcontent.runtime.AiCombatReceipts.Point(
                         (float)getX(),(float)getY(),(float)getZ()),melee,sourceSlot.getHitType().getSourceRaw(),
                         sourceSlot.getHitType()!=WeaponHitType.UNKNOWN,sourceAiClockMillis()));
         }
@@ -16450,7 +16456,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         // the actual source FSMs from their owned controller, not vanilla goals.
     }
 
-    public void bindPracticeBotController(dev.capsulearena.battle.SourceAiMatchController owner) {
+    public void bindPracticeBotController(dev.capsulearena.api.PracticeMatch owner) {
         if (level().isClientSide || owner == null || owner != sourceDeathMatchController
                 || !owner.ownsPracticeBot(this) || isVehicle() || practiceBotController != null)
             throw new IllegalStateException("practice bot requires a fresh owned raw11 seat");
@@ -16480,7 +16486,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         sourceRetainedRangeClocks=Map.copyOf(models);
         sourceRetainedRangeClock=models.get(getUnitId());
     }
-    public void clearPracticeBotController(dev.capsulearena.battle.SourceAiMatchController owner) {
+    public void clearPracticeBotController(dev.capsulearena.api.PracticeMatch owner) {
         if (owner == null || owner != practiceBotController) return;
         practiceBotController = null; practiceBotMovementInput = InputState.NEUTRAL;
         practiceBotJump.clear(this);
@@ -16491,7 +16497,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     }
     public boolean isPracticeBot() { return practiceBotController != null; }
 
-    private void applyPracticeBotPlan(dev.capsulearena.battle.PracticeBotPlanner.Plan plan) {
+    private void applyPracticeBotPlan(dev.capsulearena.api.PilotInput plan) {
         practiceBotMovementInput = practiceBotController.movement(plan);
         originalGuardInputHeld = originalSniperInputHeld = false;
         originalPrimaryAttackInputHeld = plan.fire() && plan.slot() == getWeaponSlot();

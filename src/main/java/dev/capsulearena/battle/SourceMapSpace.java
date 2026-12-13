@@ -41,11 +41,11 @@ public final class SourceMapSpace {
                 (float)((world.z-origin.z)*unitsPerBlock));
     }
 
-    boolean insidePlay(Vec3 position) {
+    public boolean insidePlay(Vec3 position) {
         return inside(position, data.playHalfX(), data.playHalfZ());
     }
 
-    boolean reachesFloor(UnitEntity actor) {
+    public boolean reachesFloor(UnitEntity actor) {
         return actor.getBoundingBox().minY <= floorY
                 && inside(actor.position(), data.terrainHalfX(), data.terrainHalfZ());
     }
@@ -55,9 +55,9 @@ public final class SourceMapSpace {
         return x >= -halfX && x < halfX && z >= -halfZ && z < halfZ;
     }
 
-    double stepCell() { return 100 / unitsPerBlock; }
+    public double stepCell() { return 100 / unitsPerBlock; }
 
-    boolean clearAirEdge(UnitEntity actor, Vec3 from, Vec3 to) {
+    public boolean clearAirEdge(UnitEntity actor, Vec3 from, Vec3 to) {
         if (!insidePlay(from) || !insidePlay(to) || from.y != to.y || from.distanceTo(to) > 1000 / unitsPerBlock)
             return false;
         var body = actor.getBoundingBox().move(from.subtract(actor.position()));
@@ -78,7 +78,7 @@ public final class SourceMapSpace {
         return true;
     }
 
-    static SourceMapSpace configured(ServerLevel level) {
+    public static SourceMapSpace configured(ServerLevel level) {
         String root=System.getProperty("capsulearena.battleMapPacks","");
         if (root.isBlank()) return null;
         try {

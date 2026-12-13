@@ -60,4 +60,12 @@ public final class SourceBattleLifeRuntime {
     private static void requireWord(int value) {
         if (value < 0 || value > 65535) throw new IllegalArgumentException("not native uint16");
     }
+    public static long repairedShield(long currentUint, long fullUint, int repairWord) {
+        requireUint(currentUint); requireUint(fullUint);
+        if(repairWord < 0 || repairWord > 5000) throw new IllegalArgumentException("shield repair word");
+        return Math.min((currentUint + repairWord) & 0xffff_ffffL,fullUint);
+    }
+    private static void requireUint(long value) {
+        if(value < 0 || value > 0xffff_ffffL) throw new IllegalArgumentException("uint32");
+    }
 }

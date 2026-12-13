@@ -129,7 +129,7 @@ public class SourceBattleMatchController implements AutoCloseable {
         mapSupports=Objects.requireNonNull(placement);
     }
 
-    final SourceMapSupports mapSupportsFor(UnitEntity actor) {
+    public final SourceMapSupports mapSupportsFor(UnitEntity actor) {
         return session.phase()==SourceBattleSession.Phase.RUNNING && pilotFor(actor)!=null ? mapSupports : null;
     }
     private SourceMapSpace mapSpace;
@@ -164,7 +164,7 @@ public class SourceBattleMatchController implements AutoCloseable {
         mapTransports = Objects.requireNonNull(placement);
     }
 
-    final SourceMapTransports mapTransportsFor(UnitEntity actor) {
+    public final SourceMapTransports mapTransportsFor(UnitEntity actor) {
         return session.phase() == SourceBattleSession.Phase.RUNNING && pilotFor(actor) != null ? mapTransports : null;
     }
     public final void bindMapStarts(SourceMapStartPlacement placement) {
@@ -183,16 +183,15 @@ public class SourceBattleMatchController implements AutoCloseable {
         UUID pilot = pilotFor(unit);
         var participant = pilot == null ? null : session.participant(pilot);
         if (participant == null || participant.destroyed() || participant.teamRaw() == 0) return false;
-        if (session instanceof SourceTimeMatchSession time) {
-            int own = participant.teamRaw();
-            int difference = time.teamStars(own) - time.teamStars(3 - own);
-            if (difference >= 5) disadvantagedPilots.remove(pilot);
-            else if (difference <= -14) disadvantagedPilots.add(pilot);
-            return disadvantagedPilots.contains(pilot);
-        }
-        return session instanceof SourceDeathMatchSession
-                && participant.life().remainingBudgetWordRaw() == 0;
+        return disadvantaged(pilot, participant, disadvantagedPilots);
     }
+    protected boolean disadvantaged(UUID pilot, SourceBattleSession.Participant participant, Set<UUID> history) {
+        return false;
+    }
+    public boolean supportsVoluntarySwitch() { return false; }
+    public boolean supportsRespawnSelection() { return false; }
+    public boolean usesLeaderItems() { return false; }
+    public boolean tryTakeMark(UnitEntity actor) { return false; }
     public int roomModeRaw() { return session.roomModeRaw(); }
 
     public boolean supportsForm(UnitEntity entity, String unitId) {
@@ -323,10 +322,10 @@ public class SourceBattleMatchController implements AutoCloseable {
      * after its own source2-second admission. Retain the synchronous HP fence. */
     protected final boolean completeSelectedGridRespawn(UUID pilot,SourceBattleLifeRuntime.Allocation allocation) {
         var seat=seats.get(pilot);
-        if(!(this instanceof SourceGridMatchController grid) || seat==null || allocation==null
+        if(!supportsRespawnSelection() || seat==null || allocation==null
                 || !seat.entity().isSourceRespawning() || pendingSpawns.containsKey(pilot))return false;
         pendingSpawns.put(pilot,new PendingSpawn(allocation,false));
-        if(!seat.entity().completeSourceGridSelection(grid,session.authorityId(),seat.entity().getSourceRespawnSequence())){
+        if(!seat.entity().completeSourceGridSelection(this,session.authorityId(),seat.entity().getSourceRespawnSequence())){
             pendingSpawns.remove(pilot);return false;
         }
         return session.phase()==SourceBattleSession.Phase.RUNNING && seat.entity().isAlive() && !seat.entity().isSourceRespawning();

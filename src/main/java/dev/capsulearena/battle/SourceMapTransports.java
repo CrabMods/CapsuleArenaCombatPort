@@ -1,5 +1,7 @@
 package dev.capsulearena.battle;
 
+
+
 import dev.capsulearena.entity.UnitEntity;
 import dev.capsulearena.movement.ArenaMovementSpatialAdapter;
 import dev.capsulearena.movement.SourceJumpCurve;
@@ -25,11 +27,11 @@ public final class SourceMapTransports {
 
     public record Pad(int ordinal, Vec3 center, Vec3 right, Vec3 up, Vec3 forward,
                       Vec3 half, Vec3 velocity, int updates, double unitsPerBlock) {
-        boolean overlaps(UnitEntity actor) {
+        public boolean overlaps(UnitEntity actor) {
             return overlapsAt(actor, actor.position());
         }
 
-        boolean overlapsAt(UnitEntity actor, Vec3 root) {
+        public boolean overlapsAt(UnitEntity actor, Vec3 root) {
             var sphere = actor.sourceAiSceneSphere();
             if (sphere == null) return false;
             Vec3 offset = sphere.center().add(root.subtract(actor.position())).subtract(center);
@@ -39,13 +41,13 @@ public final class SourceMapTransports {
             return x * x + y * y + z * z <= (double) sphere.radiusBlocks() * sphere.radiusBlocks();
         }
 
-        Vec3 entry(UnitEntity actor) {
+        public Vec3 entry(UnitEntity actor) {
             double extent = Math.abs(right.y) * half.x + Math.abs(up.y) * half.y + Math.abs(forward.y) * half.z;
             return ground(actor, center.add(0, extent + 80 / unitsPerBlock, 0),
                     center.add(0, -extent - 256 / unitsPerBlock, 0));
         }
 
-        boolean usefulSupport(Vec3 departure, Vec3 exit, Vec3 support, double bodyRadius) {
+        public boolean usefulSupport(Vec3 departure, Vec3 exit, Vec3 support, double bodyRadius) {
             double extentX = Math.abs(right.x) * half.x + Math.abs(up.x) * half.y + Math.abs(forward.x) * half.z;
             double extentZ = Math.abs(right.z) * half.x + Math.abs(up.z) * half.y + Math.abs(forward.z) * half.z;
             double horizontal = exit.subtract(departure).horizontalDistance();
@@ -53,14 +55,14 @@ public final class SourceMapTransports {
                     || support.y - departure.y >= Math.max(100 / unitsPerBlock, bodyRadius * 2);
         }
 
-        Vec3 forecast(Vec3 entry) {
+        public Vec3 forecast(Vec3 entry) {
             return entry.add(velocity.scale(updates * .9 + .81));
         }
 
     }
 
-    record Landing(Vec3 support, SourceMapFlight.Arrival arrival, double distance) {}
-    record Route(Pad pad, Vec3 entry, Landing landing) {}
+    public record Landing(Vec3 support, SourceMapFlight.Arrival arrival, double distance) {}
+    public record Route(Pad pad, Vec3 entry, Landing landing) {}
 
     public SourceMapTransports(MapTransportDocument input, MapTransportDocument.Placement placement) {
         if (!input.id().equals(placement.transports())) throw new IllegalArgumentException("wrong map transport placement");
@@ -85,13 +87,13 @@ public final class SourceMapTransports {
         pads = List.copyOf(result);
     }
 
-    List<Pad> pads() { return pads; }
+    public List<Pad> pads() { return pads; }
 
-    Route shorterRoute(UnitEntity actor, Vec3 goal) {
+    public Route shorterRoute(UnitEntity actor, Vec3 goal) {
         return shorterRoute(actor, actor.position(), goal);
     }
 
-    Route shorterRoute(UnitEntity actor, Vec3 start, Vec3 goal) {
+    public Route shorterRoute(UnitEntity actor, Vec3 start, Vec3 goal) {
         var sphere = actor.sourceAiSceneSphere();
         if (sphere == null) return null;
         var supports = new ArrayList<Vec3>();
@@ -178,10 +180,10 @@ public final class SourceMapTransports {
     private static double groundDistance(UnitEntity actor, Vec3 from, Vec3 to,
             HashMap<Vec3, HashMap<Vec3, Double>> distances) {
         return distances.computeIfAbsent(from, ignored -> new HashMap<>())
-                .computeIfAbsent(to, point -> BotNavigation.supportedDistance(actor, from, point));
+                .computeIfAbsent(to, point -> TerrainTraversal.supportedDistance(actor, from, point));
     }
 
-    Landing recheckDeparture(UnitEntity actor, Route route) {
+    public Landing recheckDeparture(UnitEntity actor, Route route) {
         var sphere = actor.sourceAiSceneSphere();
         Vec3 departure = actor.position();
         Pad pad = route.pad();
@@ -220,7 +222,7 @@ public final class SourceMapTransports {
         return (actor.sourceTerrainFlagsAt(point) & 0x1500) == 0;
     }
 
-    static SourceMapTransports configured(ServerLevel level) {
+    public static SourceMapTransports configured(ServerLevel level) {
         String packRoot = System.getProperty("capsulearena.battleMapPacks", "");
         if (packRoot.isBlank()) return null;
         try {
@@ -241,7 +243,7 @@ public final class SourceMapTransports {
         }
     }
 
-    static Vec3 ground(UnitEntity unit, Vec3 top, Vec3 bottom) {
+    public static Vec3 ground(UnitEntity unit, Vec3 top, Vec3 bottom) {
         var level = unit.level();
         if (!level.hasChunkAt(BlockPos.containing(top))) return null;
         var ray = dev.capsulearena.combat.SourceLoadedTerrainClip.clip(level,
@@ -251,7 +253,7 @@ public final class SourceMapTransports {
         return clear(unit, unit.getBoundingBox().move(point.subtract(unit.position()))) ? point : null;
     }
 
-    static boolean corridor(UnitEntity unit, Vec3 start, Vec3 end) {
+    public static boolean corridor(UnitEntity unit, Vec3 start, Vec3 end) {
         if (unit.blocksSourceMapHazard(start, end)) return false;
         Vec3 delta = end.subtract(start);
         int count = Math.max(1, (int) Math.ceil(delta.length() * 2));
@@ -262,7 +264,7 @@ public final class SourceMapTransports {
         return true;
     }
 
-    static boolean clear(UnitEntity unit, AABB box) {
+    public static boolean clear(UnitEntity unit, AABB box) {
         var level = unit.level();
         return level.hasChunksAt(BlockPos.containing(box.minX, box.minY, box.minZ),
                 BlockPos.containing(box.maxX, box.maxY, box.maxZ))

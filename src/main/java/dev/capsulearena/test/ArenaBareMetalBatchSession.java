@@ -232,7 +232,7 @@ public final class ArenaBareMetalBatchSession {
     private static void beginReset(Minecraft minecraft) {
         ArenaRuntimeTests.clearPrimaryAttackInput();
         ArenaActorPacketClientTrace.cleanup();
-        ArenaCombatParityClientTest.cleanup();
+        AddonCases.cleanup();
         ArenaWave0146ClientScenario.cleanup();
         ArenaWave0147ClientScenario.cleanup();
         ArenaWave0148ClientScenario.cleanup();
@@ -297,14 +297,6 @@ public final class ArenaBareMetalBatchSession {
         ArenaHangarClientTest.cleanup();
         ArenaCreativeMechPlacementClientTest.cleanup();
         ArenaScalarItemClientTest.cleanup();
-        ArenaRoomClientTest.cleanup();
-        ArenaTagClientTest.cleanup();
-        ArenaTagHudClientTest.cleanup();
-        ArenaGridClientTest.cleanup();
-        ArenaGridHudClientTest.cleanup();
-        ArenaLeaderClientTest.cleanup();
-        ArenaLeaderMarkerClientTest.cleanup();
-        ArenaUnitHealthClientTest.cleanup();
         ArenaWorldCombatClientTest.cleanup();
         ArenaDestructionClientTest.cleanup();
         ArenaDeliveryClientTest.cleanup();
@@ -366,7 +358,7 @@ public final class ArenaBareMetalBatchSession {
                 ArenaBareMetalBeamContinuityTest.restoreOwnedPlayerMode(player);
                 ArenaBareMetalHitReactionTest.restoreProtectionOwnedState(player);
                 player.stopRiding();
-                dev.capsulearena.battle.SourceRoomService.forget(player);
+                AddonCases.forget(player);
                 dev.capsulearena.battle.CreativeHangarService.release(playerId);
                 var level = player.serverLevel();
                 ArenaFunnelLifecycleClientTest.restoreOwnedTerrain(level);
@@ -509,12 +501,12 @@ public final class ArenaBareMetalBatchSession {
                 || minecraft.options.keyJump.isDown() || ClientSetup.TRANSFORM_KEY.isDown()
                 || ClientSetup.SNIPER_SCOPE_KEY.isDown() || ClientSetup.DIVE_KEY.isDown()
                 || ClientSetup.ITEM_SHORTCUT_KEY.isDown()
-                || ClientSetup.TAG_KEY.isDown()
+                || AddonCases.held()
                 || ClientSetup.CAMERA_UP_KEY.isDown() || ClientSetup.CAMERA_DOWN_KEY.isDown()
                 || ClientSetup.CAMERA_LEFT_KEY.isDown() || ClientSetup.CAMERA_RIGHT_KEY.isDown()) {
             return "client retained a held gameplay key";
         }
-        if(dev.capsulearena.client.ArenaTagClient.view()!=null || dev.capsulearena.client.ArenaTagClient.modal())return "client retained a Tag view or modal key latch";
+        if(AddonCases.failure()!=null)return AddonCases.failure();
         return "";
     }
 
@@ -584,13 +576,12 @@ public final class ArenaBareMetalBatchSession {
         ClientSetup.DISMOUNT_KEY.setDown(false);
         ClientSetup.DIVE_KEY.setDown(false);
         ClientSetup.ITEM_SHORTCUT_KEY.setDown(false);
-        ClientSetup.TAG_KEY.setDown(false);
-        dev.capsulearena.client.ArenaTagClient.reset();
+        AddonCases.clearKeys();
     }
 
     private static void prepareReusableRunner(String scenario) {
         if(ArenaReactionJournalClientTest.handles(scenario))ArenaReactionJournalClientTest.resetForBatch(scenario);
-        if(ArenaCombatParityClientTest.handles(scenario))ArenaCombatParityClientTest.resetForBatch(scenario);
+        AddonCases.reset(scenario);
         if(ArenaWave0146ClientScenario.handles(scenario))ArenaWave0146ClientScenario.resetForBatch(scenario);
         if(ArenaWave0147ClientScenario.handles(scenario))ArenaWave0147ClientScenario.resetForBatch(scenario);
         if(ArenaWave0148ClientScenario.handles(scenario))ArenaWave0148ClientScenario.resetForBatch(scenario);
@@ -646,7 +637,6 @@ public final class ArenaBareMetalBatchSession {
         if(scenario.equals("runtime_input_remote_melee"))ArenaBareMetalRemoteMeleeTest.resetForBatch();
         if(ArenaSplitLifecycleClientTest.handles(scenario))ArenaSplitLifecycleClientTest.resetForScenario(scenario);
         if(scenario.equals(ArenaUnitModelCorpusClientTest.SCENARIO))ArenaUnitModelCorpusClientTest.resetForBatch();
-        if(scenario.equals(ArenaBuiltinUnitClientTest.SCENARIO))ArenaBuiltinUnitClientTest.resetForBatch();
         if(scenario.equals(ArenaFocusedWeaponClientTest.SCENARIO))ArenaFocusedWeaponClientTest.resetForBatch();
         if(ArenaNamedMissileClientTest.handles(scenario))ArenaNamedMissileClientTest.resetForScenario(scenario);
         if(scenario.equals(ArenaObsSoundResourceClientTest.SCENARIO))ArenaObsSoundResourceClientTest.resetForBatch();
@@ -705,14 +695,6 @@ public final class ArenaBareMetalBatchSession {
         if (ArenaWeaponContactClientTest.handles(scenario)) ArenaWeaponContactClientTest.resetForScenario(scenario);
         if (scenario.equals(ArenaHangarClientTest.SCENARIO)) ArenaHangarClientTest.resetForBatch();
         if (scenario.equals(ArenaHangarClientTest.WORLD_SCENARIO)) ArenaHangarClientTest.resetWorldForBatch();
-        if (ArenaRoomClientTest.handles(scenario)) ArenaRoomClientTest.resetForBatch();
-        if (scenario.equals(ArenaTagClientTest.SCENARIO)) ArenaTagClientTest.resetForBatch();
-        if (scenario.equals(ArenaTagHudClientTest.SCENARIO)) ArenaTagHudClientTest.resetForBatch();
-        if (scenario.equals(ArenaGridClientTest.SCENARIO)) ArenaGridClientTest.resetForBatch();
-        if (scenario.equals(ArenaGridHudClientTest.SCENARIO)) ArenaGridHudClientTest.resetForBatch();
-        if (scenario.equals(ArenaLeaderClientTest.SCENARIO)) ArenaLeaderClientTest.resetForBatch();
-        if (scenario.equals(ArenaLeaderMarkerClientTest.SCENARIO)) ArenaLeaderMarkerClientTest.resetForBatch();
-        if (scenario.equals(ArenaUnitHealthClientTest.SCENARIO)) ArenaUnitHealthClientTest.resetForBatch();
         if (scenario.equals(ArenaSourceUiClientTest.SCENARIO)) ArenaSourceUiClientTest.resetForBatch();
         if (scenario.equals(ArenaBareMetalPilotInputTest.SCENARIO)) ArenaBareMetalPilotInputTest.resetForBatch();
         if (scenario.equals(ArenaDownedAttackClientTest.SCENARIO)) ArenaDownedAttackClientTest.resetForBatch();
@@ -801,7 +783,7 @@ public final class ArenaBareMetalBatchSession {
 
     private static Integer tickScenario(String scenario) {
         if(ArenaReactionJournalClientTest.handles(scenario))return ArenaReactionJournalClientTest.tick();
-        if(ArenaCombatParityClientTest.handles(scenario))return ArenaCombatParityClientTest.tick();
+        if(AddonCases.handles(scenario))return AddonCases.tick(scenario);
         if(ArenaWave0146ClientScenario.handles(scenario))return ArenaWave0146ClientScenario.tick();
         if(ArenaWave0147ClientScenario.handles(scenario))return ArenaWave0147ClientScenario.tick();
         if(ArenaWave0148ClientScenario.handles(scenario))return ArenaWave0148ClientScenario.tick();
@@ -897,7 +879,6 @@ public final class ArenaBareMetalBatchSession {
             case ArenaFangLifecycleClientTest.FIVE,ArenaFangLifecycleClientTest.THREE -> ArenaFangLifecycleClientTest.tick();
             case ArenaSplitLifecycleClientTest.SCENARIO,ArenaSplitLifecycleClientTest.ALTERNATE -> ArenaSplitLifecycleClientTest.tick();
             case ArenaUnitModelCorpusClientTest.SCENARIO -> ArenaUnitModelCorpusClientTest.tick();
-            case ArenaBuiltinUnitClientTest.SCENARIO -> ArenaBuiltinUnitClientTest.tick();
             case ArenaFocusedWeaponClientTest.SCENARIO -> ArenaFocusedWeaponClientTest.tick();
             case ArenaNamedMissileClientTest.BOOM,ArenaNamedMissileClientTest.CHAIN,ArenaNamedMissileClientTest.LINEAR,ArenaNamedMissileClientTest.MISS -> ArenaNamedMissileClientTest.tick();
             case ArenaActiveActorClientChecks.STOLEN_SCENARIO -> ArenaActiveActorClientChecks.tick();
@@ -986,14 +967,6 @@ public final class ArenaBareMetalBatchSession {
             case ArenaUnitSkillMovementClientTest.SCENARIO -> ArenaUnitSkillMovementClientTest.tick();
             case ArenaSourceUiClientTest.SCENARIO -> ArenaSourceUiClientTest.tick();
             case ArenaHangarClientTest.SCENARIO, ArenaHangarClientTest.WORLD_SCENARIO -> ArenaHangarClientTest.tick();
-            case ArenaRoomClientTest.SCENARIO, ArenaRoomClientTest.LEADER_SCENARIO, ArenaRoomClientTest.GRID_SCENARIO, ArenaRoomClientTest.TAG_SCENARIO, ArenaRoomClientTest.PERSONAL_SCENARIO, ArenaRoomClientTest.AI_SCENARIO -> ArenaRoomClientTest.tick();
-            case ArenaTagClientTest.SCENARIO -> ArenaTagClientTest.tick();
-            case ArenaTagHudClientTest.SCENARIO -> ArenaTagHudClientTest.tick();
-            case ArenaGridClientTest.SCENARIO -> ArenaGridClientTest.tick();
-            case ArenaGridHudClientTest.SCENARIO -> ArenaGridHudClientTest.tick();
-            case ArenaLeaderClientTest.SCENARIO -> ArenaLeaderClientTest.tick();
-            case ArenaLeaderMarkerClientTest.SCENARIO -> ArenaLeaderMarkerClientTest.tick();
-            case ArenaUnitHealthClientTest.SCENARIO -> ArenaUnitHealthClientTest.tick();
             case ArenaBareMetalParticleWarmupTest.SCENARIO -> ArenaBareMetalParticleWarmupTest.tick();
             case ArenaBareMetalEffectDetachTest.SCENARIO -> ArenaBareMetalEffectDetachTest.tick();
             case ArenaFormServiceClientTest.WORLD,ArenaFormServiceClientTest.CREATIVE -> ArenaFormServiceClientTest.tick();
@@ -1060,7 +1033,7 @@ public final class ArenaBareMetalBatchSession {
         if(ArenaFangLifecycleClientTest.handles(result.scenario()))ArenaFangLifecycleClientTest.artifacts(result.scenario()).forEach(artifacts::add);
         if(ArenaSplitLifecycleClientTest.handles(result.scenario()))ArenaSplitLifecycleClientTest.artifacts(result.scenario()).forEach(artifacts::add);
         if(result.scenario().equals(ArenaUnitModelCorpusClientTest.SCENARIO))ArenaUnitModelCorpusClientTest.artifacts(result.scenario()).forEach(artifacts::add);
-        if(result.scenario().equals(ArenaBuiltinUnitClientTest.SCENARIO))ArenaBuiltinUnitClientTest.artifacts().forEach(artifacts::add);
+        AddonCases.artifacts(result.scenario(),artifacts);
         if(result.scenario().equals(ArenaFocusedWeaponClientTest.SCENARIO))ArenaFocusedWeaponClientTest.artifacts().forEach(artifacts::add);
         if(ArenaNamedMissileClientTest.handles(result.scenario()))ArenaNamedMissileClientTest.artifacts(result.scenario()).forEach(artifacts::add);
         if(result.scenario().equals(ArenaBareMetalFakeFunnelAudioTest.SCENARIO))ArenaBareMetalFakeFunnelAudioTest.artifacts().forEach(artifacts::add);
@@ -1121,14 +1094,6 @@ public final class ArenaBareMetalBatchSession {
         if(result.passed())framebufferArtifacts(result.scenario()).forEach(artifacts::add);
         if (result.scenario().equals(ArenaSourceUiClientTest.SCENARIO)) ArenaSourceUiClientTest.artifacts().forEach(artifacts::add);
         if (result.scenario().equals(ArenaHangarClientTest.SCENARIO) || result.scenario().equals(ArenaHangarClientTest.WORLD_SCENARIO)) ArenaHangarClientTest.artifacts().forEach(artifacts::add);
-        if (ArenaRoomClientTest.handles(result.scenario())) ArenaRoomClientTest.artifacts(result.scenario()).forEach(artifacts::add);
-        if (result.scenario().equals(ArenaTagClientTest.SCENARIO)) ArenaTagClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaTagHudClientTest.SCENARIO)) ArenaTagHudClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaGridClientTest.SCENARIO)) ArenaGridClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaGridHudClientTest.SCENARIO)) ArenaGridHudClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaLeaderClientTest.SCENARIO)) ArenaLeaderClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaLeaderMarkerClientTest.SCENARIO)) ArenaLeaderMarkerClientTest.artifacts().forEach(artifacts::add);
-        if (result.scenario().equals(ArenaUnitHealthClientTest.SCENARIO)) ArenaUnitHealthClientTest.artifacts().forEach(artifacts::add);
         return artifacts.deepCopy();
     }
 

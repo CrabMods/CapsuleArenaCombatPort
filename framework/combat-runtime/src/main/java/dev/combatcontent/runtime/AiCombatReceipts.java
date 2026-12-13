@@ -5,7 +5,8 @@ import java.util.*;
 /** Decision observations from actual producers/receivers, scoped to one actor life. */
 public final class AiCombatReceipts {
     public record Contact(int target,UUID targetIdentity,long action,int combo,long atMs){}
-    public record Incoming(int attacker,UUID attackerIdentity,DefensiveAiTactics.Vector point,
+    public record Point(float x,float y,float z){public boolean finite(){return Float.isFinite(x)&&Float.isFinite(y)&&Float.isFinite(z);}}
+    public record Incoming(int attacker,UUID attackerIdentity,Point point,
                            boolean melee,int hitType,boolean hitKnown,long atMs){}
     public record Snapshot(long generation,long shots,long shotAtMs,int rangedTarget,
                            Contact contact,List<Incoming> incoming){}

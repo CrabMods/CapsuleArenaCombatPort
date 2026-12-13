@@ -77,8 +77,6 @@ public class CapsuleArena {
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(dev.capsulearena.battle.SourceBattleMatchController::onLevelTick);
         NeoForge.EVENT_BUS.addListener(dev.capsulearena.battle.SourceBattleMatchController::onLevelUnload);
-        NeoForge.EVENT_BUS.addListener(dev.capsulearena.battle.SourceRoomService::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(dev.capsulearena.battle.SourceRoomService::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(dev.capsulearena.combat.CinematicTargetMotionControl::onEntityTickPost);
         NeoForge.EVENT_BUS.addListener(dev.capsulearena.combat.CinematicTargetMotionControl::onEntityLeaveLevel);
         NeoForge.EVENT_BUS.addListener(dev.capsulearena.entity.UnitEntity::breatheUnderWater);
@@ -146,8 +144,6 @@ public class CapsuleArena {
     }
 
     private void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
-            dev.capsulearena.battle.SourceRoomService.forget(player);
         dev.capsulearena.battle.CreativeHangarService.release(event.getEntity().getUUID());
         dev.capsulearena.battle.WorldMechService.forget(event.getEntity().getUUID());
         dev.capsulearena.combat.SourceCrtRandomStreams.clearSession(

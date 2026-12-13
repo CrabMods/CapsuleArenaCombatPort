@@ -2,7 +2,7 @@ package dev.capsulearena.test;
 
 import dev.capsulearena.CapsuleArena;
 import dev.capsulearena.ModEntities;
-import dev.capsulearena.client.ArenaTagClient;
+
 import dev.capsulearena.client.MechVfx;
 import dev.capsulearena.client.audio.SourceAttackRefusalSound;
 import dev.capsulearena.client.audio.SourceUnitAudio;
@@ -290,7 +290,7 @@ public final class ArenaWave0149ClientScenario {
                             spawnedBotUuid == null ? "NONE" : SourceUnitAudio.activeMovementMode(spawnedBotUuid),
                             aiBotThrusterActive, chargeTapFired, chargeSwitchCleared,
                             MechVfx.predictedChargeCueCount() - basePredChargeCues,
-                            refusalPredicted, ArenaTagClient.rejectedSounds()));
+                            refusalPredicted, AddonCases.rejectedSounds()));
                     if (!weaponSelectSpPlayed || !spReadyPlayed || !spMaxPlayed
                             || !jumpPredicted0Rtt || !aiBotThrusterActive || !chargeTapFired
                             || !chargeSwitchCleared || MechVfx.predictedChargeCueCount() <= basePredChargeCues

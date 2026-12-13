@@ -317,7 +317,7 @@ public final class ArenaScenarioTests {
             new Scenario(ArenaSplitLifecycleClientTest.SCENARIO,failures->{failures.add("split lifecycle needs actual async client input/render");return 1;}),
             new Scenario(ArenaSplitLifecycleClientTest.ALTERNATE,failures->{failures.add("alternate split lifecycle needs actual async client input/render");return 1;}),
             new Scenario(ArenaUnitModelCorpusClientTest.SCENARIO,failures->{failures.add("unit model corpus needs actual async renderer execution");return 1;}),
-            new Scenario(ArenaBuiltinUnitClientTest.SCENARIO,failures->{failures.add("built-in unit render needs actual async renderer execution");return 1;}),
+            new Scenario("runtime_render_builtin_units",failures->{failures.add("built-in unit render needs actual async renderer execution");return 1;}),
             new Scenario(ArenaFocusedWeaponClientTest.SCENARIO,failures->{failures.add("focused weapon edges need actual async client input");return 1;}),
             new Scenario(ArenaNamedMissileClientTest.BOOM,failures->{failures.add("named missile requires actual client input");return 1;}),
             new Scenario(ArenaNamedMissileClientTest.CHAIN,failures->{failures.add("named missile requires actual client input");return 1;}),
@@ -329,7 +329,7 @@ public final class ArenaScenarioTests {
             new Scenario(ArenaHangarClientTest.SCENARIO, failures -> {
                 failures.add("creative hangar requires actual asynchronous key/screen/packet/framebuffer execution"); return 1;
             }),
-            new Scenario(ArenaRoomClientTest.SCENARIO, failures -> {
+            new Scenario("runtime_input_public_room", failures -> {
                 failures.add("public room requires asynchronous registered input/network/framebuffer execution");return 1;
             }),
             new Scenario("runtime_render_mesh_particle", ArenaScenarioTests::checkRuntimeMeshParticle),

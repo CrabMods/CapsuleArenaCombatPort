@@ -109,7 +109,7 @@ class TransformRuntimeContractTest {
 
     @Test
     void serverGameTestsCoverBothDirectionsAndOneWayRejection() throws IOException {
-        String gameTests = read("src/main/java/dev/capsulearena/test/ArenaCombatGameTests.java");
+        String gameTests = read("src/integration/java/dev/capsulearena/test/ArenaCombatGameTests.java");
 
         assertTrue(gameTests.contains("unit10082_bidirectional_transform_swaps_form_weapon_set"));
         assertTrue(gameTests.contains("unit10055_one_way_transform_cannot_reverse"));

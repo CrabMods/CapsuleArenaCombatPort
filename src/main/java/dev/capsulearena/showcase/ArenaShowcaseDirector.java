@@ -10,7 +10,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import dev.capsulearena.ModEntities;
 import dev.capsulearena.CapsuleArena;
-import dev.capsulearena.battle.SourceAiMatchController;
+import dev.capsulearena.api.PracticeMatch;
 import dev.capsulearena.battle.SourceRoomUnitBanks;
 import dev.capsulearena.client.camera.ArenaMouseInputController;
 import dev.capsulearena.client.camera.SourceMouseProfile;
@@ -225,7 +225,7 @@ public final class ArenaShowcaseDirector {
         final List<UUID> owned = new ArrayList<>();
         final Map<String, Object> data = new HashMap<>();
         Integer mountedId;
-        SourceAiMatchController match;
+        PracticeMatch match;
         private CompletableFuture<Void> continuousStart,continuousPause;
         boolean attackHeld;
         double ax, ay, az; // arena centre

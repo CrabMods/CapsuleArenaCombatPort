@@ -101,8 +101,8 @@ public final class ArenaRuntimeTests {
             complete(failures);
             return;
         }
-        if (ArenaTagClientTest.SCENARIO.equals(System.getProperty(ArenaScenarioTests.SCENARIOS_PROP,""))) {
-            Integer failures=ArenaTagClientTest.tick();if(failures==null)return;ran=true;complete(failures);return;
+        if (AddonCases.tag(System.getProperty(ArenaScenarioTests.SCENARIOS_PROP,""))) {
+            Integer failures=AddonCases.tick(System.getProperty(ArenaScenarioTests.SCENARIOS_PROP,""));if(failures==null)return;ran=true;complete(failures);return;
         }
         if (ArenaBareMetalFakeFunnelAudioTest.SCENARIO.equals(
                 System.getProperty(ArenaScenarioTests.SCENARIOS_PROP, ""))) {

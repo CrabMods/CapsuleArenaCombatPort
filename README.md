@@ -21,6 +21,12 @@ The trailer shows scripted gameplay with shaders and AI pilots. Big Blue, Reset 
 
 本片为开启光影后的游戏实录，由脚本与 AI 操控。公开版内置蓝色大肥鱼、重置神龙、黑羽女仆和封神骑士。视频里的高达机体资源包不随框架分发。
 
+[Support SD Craft on Patreon](https://www.patreon.com/CrabMods_Team) · [在 Patreon 支持 SD Craft](https://www.patreon.com/CrabMods_Team)
+
+Your support helps us test updates and build original mechs. The framework and all four built-in mechs are free.
+
+赞助完全自愿，用于版本测试和原创机体制作。战斗框架和四台内置机体均可免费使用。
+
 ## Development
 
 Use Java 21. Use a C compiler on PATH to build the bundled Lua runtime. Build the framework JAR with Gradle.

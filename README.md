@@ -6,7 +6,7 @@
 
 ## Try the built-in mechs
 
-Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.64) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
+Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.65) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
 In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar and room shortcuts are inactive in this version.
 
 公开版内置四台自制机体，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
@@ -70,7 +70,7 @@ and [AI guide](docs/framework/AI.md). For local SDGO media conversion, see [SDGO
 
 ## Versions
 
-See [v0.1.64 release notes](docs/releases/v0.1.64.md) for recent changes and the
+See [v0.1.65 release notes](docs/releases/v0.1.65.md) for recent changes and the
 [v0.1.4 release guide](docs/releases/v0.1.4.md) for supported platforms, the
 matching exporter, and installation steps.
 

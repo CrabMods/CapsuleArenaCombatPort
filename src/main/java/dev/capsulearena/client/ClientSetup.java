@@ -128,6 +128,28 @@ public final class ClientSetup {
     private static boolean lastSniperHeld;
     private static boolean lastPrimaryAttackHeld;
     private static UnitEntity sampledPrimaryPress;
+    private record PressView(UnitEntity unit, String form, int sequence,
+                             net.minecraft.world.phys.Vec3 eye, org.joml.Vector3f look,
+                             org.joml.Vector3f right, org.joml.Vector3f up) {}
+    private static PressView queuedView, sampledView;
+
+    public static void onMappedAttackClick(InputConstants.Key key) {
+        var mc = Minecraft.getInstance();
+        if (mc == null || mc.options == null || mc.player == null || mc.screen != null
+                || !mc.options.keyAttack.getKey().equals(key)
+                || !(mc.player.getVehicle() instanceof UnitEntity unit)
+                || mc.options.keyUse.isDown() || unit.getSyncedAttackFsmState() != dev.capsulearena.combat.AttackState.IDLE
+                || ((dev.capsulearena.mixin.PilotKeyMappingClicks)mc.options.keyAttack).capsulearena$getQueuedClickCount() != 0)
+            return;
+        Camera c = mc.gameRenderer.getMainCamera();
+        if (c.isInitialized() && c.getEntity() == mc.player
+                && !dev.capsulearena.client.camera.ArenaCameraController.suppressesPrimaryAim(unit)) {
+            queuedView = new PressView(unit, unit.getUnitId(), unit.getCombatActionSequence(), c.getPosition(),
+                    new org.joml.Vector3f(c.getLookVector()), new org.joml.Vector3f(1,0,0).rotate(c.rotation()),
+                    new org.joml.Vector3f(0,1,0).rotate(c.rotation()));
+        }
+    }
+
     private static int lastPrimaryAttackSlot = -1;
     private static int lastPilotHotbarSlot = -1;
     private static boolean lastJumpHeld;
@@ -168,6 +190,8 @@ public final class ClientSetup {
         lastJumpHeld = lastBoostHeld = lastDashHeld = lastDiveHeld = lastItemShortcutHeld = false;
         lastMovementDirection = 0;
         lastJumpGaugeFrame=null;
+        queuedView = null;
+        sampledView = null;
         lastJumpDisplayAvailable=false;
         lastMovementInputEmission=null;
         lastCombatControlSyncTick = Integer.MIN_VALUE;
@@ -713,8 +737,17 @@ public final class ClientSetup {
             // and after button release too, since OBS can release a later shot.
             Camera aimCamera = mc.gameRenderer.getMainCamera();
             boolean hasCameraRay = !primaryAimSuppressed && aimCamera.isInitialized() && aimCamera.getEntity() == mc.player;
-            var cameraPosition = aimCamera.getPosition();
-            var cameraDirection = aimCamera.getLookVector();
+            // 006BA6D0 selects a target before 00692880 chooses the lunge. Never
+            // reuse a later rendered view for this decision. 006B71C0 still
+            // samples the live facing for the strike, as do later ranged releases.
+            var press = sampledView;
+            boolean usePress = hasCameraRay && sampledPress && primaryAttackPressed && !autoLockHeld
+                    && !sniperHeld && !guardHeld && press != null && press.unit() == machine
+                    && press.form().equals(machine.getUnitId()) && press.sequence() == machine.getCombatActionSequence()
+                    && machine.isTrackingMeleeInput(primaryAttackSlot);
+            sampledView = null;
+            var cameraPosition = usePress ? press.eye() : aimCamera.getPosition();
+            var cameraDirection = usePress ? press.look() : aimCamera.getLookVector();
             if (primaryAttackPressed && hasCameraRay && !guardHeld && !sniperHeld) {
                 machine.predictLocalMeleeStart(mc.player, primaryAttackSlot, autoLockHeld,
                         cameraPosition, new net.minecraft.world.phys.Vec3(cameraDirection));
@@ -731,8 +764,8 @@ public final class ClientSetup {
             }
             // Actual render-camera axes, including pitch/roll. Never reconstruct
             // a custom Funnel spread plane from its actor or from forward alone.
-            var cameraRight = new org.joml.Vector3f(1,0,0).rotate(aimCamera.rotation());
-            var cameraUp = new org.joml.Vector3f(0,1,0).rotate(aimCamera.rotation());
+            var cameraRight = usePress ? press.right() : new org.joml.Vector3f(1,0,0).rotate(aimCamera.rotation());
+            var cameraUp = usePress ? press.up() : new org.joml.Vector3f(0,1,0).rotate(aimCamera.rotation());
             boolean cameraMoved = !hasCameraRay || machine.getId() != lastCombatControlEntityId
                     || Math.abs(cameraPosition.x - lastSentCamPosX) > 0.01
                     || Math.abs(cameraPosition.y - lastSentCamPosY) > 0.01
@@ -797,6 +830,7 @@ public final class ClientSetup {
             if (movementFrame == null) return;
             var movementInput = movementFrame.movement();
             var firstMovementInput = movementFrame.firstMovement();
+            var middleMovementInput = movementFrame.middleMovement();
             boolean diveHeld = movementFrame.diveHeld();
             var jumpGaugeFrame=movementFrame.jumpGauge();
             if (pilotChanged || lastJumpGaugeFrame == null || movementInput.jumpEdge || movementInput.jump != lastJumpHeld
@@ -804,13 +838,14 @@ public final class ClientSetup {
                     || firstMovementInput.dash != lastDashHeld
                     || diveHeld != lastDiveHeld
                     || movementInput.dashDirection != lastMovementDirection
-                    || firstMovementInput.dashDirection != movementInput.dashDirection
+                    || MovementControlInputPayload.hasTransientInput(firstMovementInput, middleMovementInput, movementInput)
                     || !jumpGaugeFrame.sameCommand(lastJumpGaugeFrame)||movementFrame.jumpDisplay().available()
                     ||lastJumpDisplayAvailable) {
                 var movementPayload=new MovementControlInputPayload(
                         movementInput.jump, movementInput.jumpEdge, movementInput.boost,
                         firstMovementInput.dash, diveHeld, movementInput.dashDirection,
-                        firstMovementInput.dashDirection,jumpGaugeFrame,movementFrame.jumpDisplay());
+                        firstMovementInput.dashDirection,jumpGaugeFrame,movementFrame.jumpDisplay(),
+                        middleMovementInput.dashDirection,firstMovementInput.boost,middleMovementInput.boost);
                 PacketDistributor.sendToServer(movementPayload);
                 if(Boolean.getBoolean(ArenaRuntimeTests.ENABLED_PROP))
                     lastMovementInputEmission=new MovementInputEmission(machine.getId(),machine.getUUID(),movementFrame.entityTick(),
@@ -859,6 +894,8 @@ public final class ClientSetup {
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc=Minecraft.getInstance();
         sampledPrimaryPress = null;
+        sampledView = queuedView;
+        queuedView = null;
         if (mc.player==null || !(mc.player.getVehicle() instanceof UnitEntity machine)) return;
         // Sample the edge before vanilla drains clicks and read the slot after
         // vanilla processes hotbar keys. Late clicks belong to the next pass.

@@ -6,6 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SourceHitReactionProfileTest {
+    @org.junit.jupiter.api.Test void mobContactIsPresentationOnly() {
+        var r=SourceHitReactionProfile.fromMinecraftMobHit("contact");
+        org.junit.jupiter.api.Assertions.assertEquals(SourceUnitHurtState.NO_REACTION,r.unitHurtState());
+        org.junit.jupiter.api.Assertions.assertEquals(0,r.commandHurtTypeRaw());
+        org.junit.jupiter.api.Assertions.assertEquals("contact",r.impactEffectPath());
+    }
+
     @Test
     void carriesLiteralReactionAndImpactFieldsFromWeaponSlot() {
         WeaponSourceProfile source = new WeaponSourceProfile(

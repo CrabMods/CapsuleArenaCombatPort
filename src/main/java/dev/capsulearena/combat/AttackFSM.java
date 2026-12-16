@@ -458,6 +458,38 @@ public class AttackFSM {
     private SourceCinematicTimeline activeCinematicTimeline;
     private int sourceCinematicUpdate=-1;
     private int cinematicPrepareRemainingTicks;
+    private int meleeContactTick = -1;
+    private int meleePreparationTicks;
+
+    // 006C0A50 installs the preparation action. 006C6B56 matches that handle and
+    // 006C6C40 samples contact on message 1. Retiring the final opportunity
+    // must not leave the full successful cinematic playing on a miss.
+    private void bindMeleeContact(WeaponSlot slot) {
+        var plan = slot.getSourceActionTiming(activeAnimationToken, activePlaybackRate);
+        if (plan == null) return;
+        int update = -1;
+        for (var msg : plan.messages()) {
+            if (msg.value() != 1) continue;
+            if (update >= 0) return; // multiple contacts have a different lifecycle
+            update = msg.sourceUpdate();
+        }
+        if (update < 0) return;
+        meleeContactTick = ArenaTimebase.sourceTicksToMinecraftTicks(update);
+        meleePreparationTicks = plan.durationTicks20();
+    }
+
+    public boolean hasSingleMeleeContact() {
+        return currentState == AttackState.SPECIAL_MELEE_ATTACK && meleeContactTick >= 0
+                && activeCinematicTimeline != null && sourceCinematicUpdate < 0;
+    }
+    public boolean preparingMeleeContact(int elapsed) {
+        return hasSingleMeleeContact() && elapsed < meleeContactTick;
+    }
+    public void retireMissedMeleeContact(int elapsed) {
+        if (!hasSingleMeleeContact()) return;
+        // Phase 6 ages the action later in this same controller dispatch.
+        attackTimer = Math.min(attackTimer, Math.max(1, meleePreparationTicks - elapsed + 1));
+    }
     /** The special melee preparation started without an action handle (see holdWithoutPreparationHandle). */
     private boolean specialMeleePreparationHandleMissing;
     private SourceCinematicTerminalMessage.Resolution cinematicTerminalMessages;
@@ -590,6 +622,32 @@ public class AttackFSM {
     private SourcePrimaryAttackCursor primaryMessageCursor;
     private SourceOwnerAxisMotionCursor ownerAxisMotionCursor;
     private boolean sourceRangeTerminalPending;
+    private boolean stationaryShotReplaced;
+
+    /** A split ordinary attack issued from Wait owns both halves until the first
+     * Run writer (00694640, 006DE800, 00C571F0). After message 3 (006B41A0)
+     * that writer can retire the standing action. A shot admitted on top of
+     * locomotion already has a distinct upper action, so a direction change
+     * must not retire it. Use the normal exit, including 0068E680 cooldown.
+     * Only the measured single-release beam path is admitted here. */
+    public void onStationaryShotRunWrite() {
+        if (currentState != AttackState.RANGE_ATTACK || !sourceRangeMovementOpen
+                || stationaryShotReplaced || sourceRangeTerminalPending || primaryMessageCount != 1
+                || activeSourceActionTiming == null || primaryMessageCursor == null
+                || activeRangedDecision.commandType() != 3
+                || activeRangedDecision.disposition() != dev.capsulearena.client.animation.SourceRangedAnimationDecision.Disposition.PLAY)
+            return;
+        WeaponSlot slot = weaponSlots[activeSlot];
+        if (slot == null || slot.getDeliveryKind() != WeaponDeliveryKind.BEAM
+                || slot.getSourceProfile().movingShot() == 0
+                || !slot.getSourceProfile().rangedScriptFunction().isBlank()) return;
+        int releases = 0;
+        for (var message : activeSourceActionTiming.messages()) {
+            if (message.value() == 1 || message.value() == 7 || message.value() == 8) releases++;
+        }
+        if (releases == 1) stationaryShotReplaced = true;
+    }
+
     private int rushActionSourceUpdate=-1;
     private int rangedPreparationSourceUpdate=-1;
     private int primaryMessageCount;
@@ -984,7 +1042,7 @@ public class AttackFSM {
                     primaryMessageCount++;
                     runtimeBridge.sourceAttackMessage(owner,slot,state,slotIndex,message,currentTick);
         }
-        if(receipt.finished()&&ownerAxisMotionCursor==modelClock&&primaryMessageCursor==messages
+        if((receipt.finished() || stationaryShotReplaced) && ownerAxisMotionCursor==modelClock && primaryMessageCursor==messages
                 &&activeRangedDecision.disposition()==dev.capsulearena.client.animation.SourceRangedAnimationDecision.Disposition.PLAY)
             sourceRangeTerminalPending=true;
     }
@@ -1733,14 +1791,6 @@ public class AttackFSM {
         return HitResolution.accepted(true, shieldHitValid, healthDamage);
     }
 
-    /** An accepted Minecraft mob hit has already applied health damage and its impulse. */
-    public boolean requestMobHitReaction(Vec3 direction) {
-        if (!owner.isAlive() || specialAuthorizedAgainstHits()) return false;
-        runtimeBridge.admittedVictimCommandInput(owner, direction, 0, SourceUnitHurtState.NORMAL.getSourceRaw());
-        requestMovementReaction(direction, 0, false);
-        return true;
-    }
-
     private void requestMovementReaction(Vec3 knockbackDir, float knockbackSpeed, boolean isKnockdown) {
         if(runtimeBridge.deferredMovementReactionEntry()){
             knockbackHandler.apply(knockbackDir,knockbackSpeed,isKnockdown);
@@ -1975,6 +2025,7 @@ public class AttackFSM {
         sourcePendingDescriptor=null;
         actionAdmittedTick=currentTick;
         sourceRangeTerminalPending=false;
+        stationaryShotReplaced=false;
         if(nextState==AttackState.IDLE)sourceJumpLoopAllowed=true;
         if(nextState==AttackState.RANGE_ATTACK)sourceRangeMovementOpen=false;
         var outgoingRawCursor=ownerAxisMotionCursor;
@@ -2067,6 +2118,8 @@ public class AttackFSM {
         specialMeleePreparationHandleMissing=false;
         sourceCinematicUpdate=-1;
         cinematicPrepareRemainingTicks=0;
+        meleeContactTick = -1;
+        meleePreparationTicks = 0;
         cinematicTerminalMessages=null;
         if (!activeScriptAnimationTokens.isEmpty()) {
             activeScriptPostSequenceHoldTicks = weaponSlots[activeSlot]
@@ -2120,6 +2173,8 @@ public class AttackFSM {
                 if(weaponSlots[activeSlot].getAnimationId(activeAnimationToken)==null)
                     throw new IllegalStateException("missing literal cinematic preparation action");
                 configureActiveAnimationTiming(nextState,activeAnimationToken);
+                if (nextState == AttackState.SPECIAL_MELEE_ATTACK)
+                    bindMeleeContact(weaponSlots[activeSlot]);
                 cinematicPrepareRemainingTicks=activeAnimationDurationTicks;
                 activeScriptAnimationIndex=-1;
                 activeScriptAnimationTicksRemaining=0;

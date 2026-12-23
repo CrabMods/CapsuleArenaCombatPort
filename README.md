@@ -1,23 +1,23 @@
 # Capsule Arena Combat Port
 
-**Capsule Arena Combat Port** is the first released module of [SD Craft](https://crabmods.com/#research), a Minecraft mecha project inspired by SD Gundam Online. The framework runs on Minecraft Java 1.21.1 with NeoForge. It loads mechs, moves, weapons and effects from content packs. The hangar, battle rooms, missions and AI practice are planned as separate mods.
+**Capsule Arena Combat Port** is the first released module of [SD Craft](https://crabmods.com/#research), a Minecraft mecha project inspired by SD Gundam Online. The framework runs on Minecraft Java 1.21.1 with NeoForge. It loads mechs, moves, weapons and effects from content packs. Battle rooms, AI practice and co-op missions are separate mods. The hangar is planned as another one.
 
-**Capsule Arena Combat Port** 是 [SD Craft 机甲项目](https://crabmods.com/#research) 首个发布的模块，负责机体操控、战斗和自定义内容加载。机库、对战房间、任务系统和 AI 对练计划由独立模组提供。
+**Capsule Arena Combat Port** 是 [SD Craft 机甲项目](https://crabmods.com/#research) 首个发布的模块，负责机体操控、战斗和自定义内容加载。对战房间、AI 对练和合作任务由独立模组提供，机库也计划做成独立模组。
 
-## Modular development build / 本地模块版
+## Choose your mods / 选择模组
 
-The framework keeps its existing mod ID and four built-in mechs. The two optional add-ons use the framework independently. Install matching development builds on both sides. The older standalone release below predates this API.
+The framework keeps its mod ID and four built-in mechs. Add only the parts you want. Install the same set and versions on the server and on every client. The add-ons need framework 0.1.66 or newer.
 
-| Installed components | Features |
+| Mod | Adds |
 | --- | --- |
-| Combat Port | Creative placement, piloting, combat and content packs |
-| Combat Port + Capsule Arena | B opens rooms with team, personal, deathmatch, leader, Grid and Tag modes |
-| Combat Port + Capsule Arena AI | World practice through `/capsuleai start 90001 90002 medium` and `/capsuleai stop` |
-| All three | AI practice in the room browser, including cooperative teams |
+| Combat Port (this repository) | Creative placement, piloting, combat and content packs |
+| [Capsule Arena](https://github.com/CrabMods/CapsuleArena) | **B** opens rooms with team, personal, deathmatch, leader, Grid and Tag modes |
+| [Capsule Arena AI](https://github.com/CrabMods/CapsuleArenaAI) | World practice through `/capsuleai start 90001 90002 medium` and `/capsuleai stop`, and AI practice rooms when Capsule Arena is installed |
+| [Capsule Arena Maps](https://github.com/CrabMods/CapsuleArenaMaps) | Seven maps, two of them co-op missions, and a mission data-pack format. Needs Capsule Arena |
 
-只装框架可直接放置四台内置机体。加装 Capsule Arena 后用 B 建房。加装 Capsule Arena AI 后可在世界中直接对练。三者同时安装可在房间中与朋友一起挑战 AI。G 保持停用。
+只装框架即可放置并驾驶四台内置机体，其余模组按需添加。Capsule Arena 提供按 B 打开的对战房间，Capsule Arena AI 提供 AI 对练，Capsule Arena Maps 提供地图和合作任务并依赖 Capsule Arena。服务器和所有客户端要安装相同的组合和版本，扩展模组需要框架 0.1.66 或更新版本。G 键机库暂不可用。
 
-For third-party gameplay see [adding a mode / 第三方玩法接入](docs/framework/ADDING_A_MODE.md). Keep the three checkouts in sibling directories named `CapsuleArenaCombatPort`, `CapsuleArena` and `CapsuleArenaAI`. Build from this root on Java 21.
+For third-party gameplay see [adding a mode / 第三方玩法接入](docs/framework/ADDING_A_MODE.md). Each add-on builds on its own from the released framework JAR. To check them together, keep the checkouts in sibling directories named `CapsuleArenaCombatPort`, `CapsuleArena` and `CapsuleArenaAI`, and build from this root on Java 21.
 
 ```powershell
 .\gradlew.bat :jar -PcoreOnly
@@ -26,10 +26,10 @@ For third-party gameplay see [adding a mode / 第三方玩法接入](docs/framew
 
 The first task builds the framework alone. The second builds all three archives, compiles integration fixtures, runs the focused rules, API and pilot tests, then uses Python 3 to inspect class boundaries and embedded assets. The complete historical test suite also needs its matching reference inputs.
 
-## Try the previous standalone release
+## Install / 安装
 
-Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.65) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
-In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar and room shortcuts are inactive in this version.
+Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.66) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
+In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar shortcut are inactive in this version.
 
 公开版内置四台自制机体，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
 

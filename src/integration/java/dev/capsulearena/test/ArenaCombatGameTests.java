@@ -2858,7 +2858,8 @@ public final class ArenaCombatGameTests {
     private static void exerciseUpwardTransport(GameTestHelper helper) {
         for (int z = 7; z <= 18; z++) {
             for (int x = 31; x <= 44; x++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
-            for (int x = 1; x <= 15; x++) helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE);
+            // Upward routes need a rise of at least 2.5 blocks; the pad entry search tops out near 2.8.
+            for (int x = 1; x <= 15; x++) helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE_SLAB);
         }
         var packPath = Path.of(java.util.Objects.requireNonNull(System.getenv("ARENA_TEST_MAP_LANDING_PACK"),
                 "prepared original upward transport fixture"));
@@ -2878,7 +2879,7 @@ public final class ArenaCombatGameTests {
         Vec3 entry = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(37, 1, 12)));
         Vec3 origin = entry.subtract(upward.position().get(0) / units, upward.position().get(1) / units,
                 upward.position().get(2) / units);
-        Vec3 support = new Vec3(origin.x + adjacent.position().get(0) / units, entry.y + 3,
+        Vec3 support = new Vec3(origin.x + adjacent.position().get(0) / units, entry.y + 2.5,
                 origin.z + adjacent.position().get(2) / units);
         Vec3 goal = support.add(-4, 0, 0);
         var placement = new dev.combatcontent.protocol.MapTransportDocument.Placement(

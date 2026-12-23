@@ -1,9 +1,8 @@
 # Capsule Arena Combat Port
 
-Capsule Arena is a mecha combat framework for Minecraft Java 1.21.1 and
-NeoForge. It models actors, moves, weapons, and presentation through
-external content packs. The project draws on compatibility research
-with SD Gundam Online.
+**Capsule Arena Combat Port** is the first released module of [SD Craft](https://crabmods.com/#research), a Minecraft mecha project inspired by SD Gundam Online. The framework runs on Minecraft Java 1.21.1 with NeoForge. It loads mechs, moves, weapons and effects from content packs. The hangar, battle rooms, missions and AI practice are planned as separate mods.
+
+**Capsule Arena Combat Port** 是 [SD Craft 机甲项目](https://crabmods.com/#research) 首个发布的模块，负责机体操控、战斗和自定义内容加载。机库、对战房间、任务系统和 AI 对练计划由独立模组提供。
 
 ## Modular development build / 本地模块版
 
@@ -29,17 +28,26 @@ The first task builds the framework alone. The second builds all three archives,
 
 ## Try the previous standalone release
 
-Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.64) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
+Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.65) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
 In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar and room shortcuts are inactive in this version.
 
 公开版内置四台自制机体，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
 
 ## Gameplay showcase
 
-[![Mecha combat in a Minecraft city at night](docs/media/bilibili-showcase.webp)](https://www.bilibili.com/video/BV1nbnb6BECp/)
+| [Watch in English on YouTube](https://www.youtube.com/watch?v=lkzFxe83Pkw) | [在 B 站观看中文版](https://www.bilibili.com/video/BV1GXyKzTEDg/) |
+|:---:|:---:|
+| [![A winged mech on a sunlit bridge in Minecraft](docs/media/capsule-arena-en.webp)](https://www.youtube.com/watch?v=lkzFxe83Pkw) | [![樱花桥上的机甲与夕阳光影](docs/media/capsule-arena-zh.webp)](https://www.bilibili.com/video/BV1GXyKzTEDg/) |
 
-[Watch 我把SD敢达搬进了MC! on Bilibili](https://www.bilibili.com/video/BV1nbnb6BECp/).
-The still is taken from the development showcase at 5:15.
+The trailer shows scripted gameplay with shaders and AI pilots. Big Blue, Reset Dragon, Kurohane and Corona are included in the public release. The Gundam units shown in the video are not included.
+
+本片为开启光影后的游戏实录，由脚本与 AI 操控。公开版内置蓝色大肥鱼、重置神龙、黑羽女仆和封神骑士。视频里的高达机体资源包不随框架分发。
+
+[Support SD Craft on Patreon](https://www.patreon.com/CrabMods_Team) · [在 Patreon 支持 SD Craft](https://www.patreon.com/CrabMods_Team)
+
+Your support helps us test updates and build original mechs. The framework and all four built-in mechs are free.
+
+赞助完全自愿，用于版本测试和原创机体制作。战斗框架和四台内置机体均可免费使用。
 
 ## Development
 
@@ -84,7 +92,7 @@ and [AI guide](docs/framework/AI.md). For local SDGO media conversion, see [SDGO
 
 ## Versions
 
-See [v0.1.64 release notes](docs/releases/v0.1.64.md) for recent changes and the
+See [v0.1.65 release notes](docs/releases/v0.1.65.md) for recent changes and the
 [v0.1.4 release guide](docs/releases/v0.1.4.md) for supported platforms, the
 matching exporter, and installation steps.
 

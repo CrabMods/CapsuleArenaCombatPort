@@ -2985,7 +2985,17 @@ public class UnitMeshRenderer extends EntityRenderer<UnitEntity> {
     /** The primary slot: combat first, then flight terrain's writes, then {@link #resolveSlot}. */
     private static AnimationSlot resolvePrimarySlot(UnitEntity entity, SourceLiveUnitModelState animState) {
         if (resolveCombatSlot(entity) != null) {
-            animState.flightPrimaryWrites.skip(entity.getVisualMovementFsmState());
+            var move = entity.getVisualMovementFsmState();
+            // The local pilot predicts WAIT during the server-owned melee STOP.
+            // Observe that STOP even while combat draws the primary layer so
+            // returning to WAIT can run its jump_02 write (006DA740, 0068D2D0).
+            // Otherwise a retired melee clip keeps emitting root controls.
+            if (move == MovementState.WAIT && entity.isSourceFlightTerrainAirState()
+                    && entity.getSyncedAttackFsmState() == AttackState.MELEE_ATTACK
+                    && entity.getServerSyncedMovementFsmState() == MovementState.TRANSFORM_RECOVERY) {
+                move = MovementState.TRANSFORM_RECOVERY;
+            }
+            animState.flightPrimaryWrites.skip(move);
             return resolveSlot(entity);
         }
         AnimationSlot flight = flightTerrainSlot(entity, animState.currentSlot, animState.flightPrimaryWrites);

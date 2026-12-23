@@ -9,6 +9,7 @@
   "client": ["CameraMixin", "GameRendererMixin", "MouseHandlerMixin", "KeyboardHandlerMixin", "PilotedPlayerRenderMixin",
     "CarriedItemSynchronizer",
     "PilotKeyMappingClicks",
+    "PilotAttackClickMixin",
     "SourceSoundChannelMixin", "SourceSoundEngineMixin",
     "SourceSoundManagerTestAccessor", "SourceSoundEngineTestAccessor", "SourceSoundBufferTestAccessor", "ShowcasePresentationMixin",
     "SourceSoundManagerBufferAccessor", "SourceSoundEngineBufferAccessor", "CreativeInventoryTestAccessor", "JourneyMapMinimapMixin", "ReactionRouteClientListenerMixin"],

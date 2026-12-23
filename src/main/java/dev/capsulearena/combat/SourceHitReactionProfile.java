@@ -46,8 +46,8 @@ public record SourceHitReactionProfile(
                     0, "", "reverse-engineering-required");
 
     public static SourceHitReactionProfile fromMinecraftMobHit(String impactEffectPath) {
-        return new SourceHitReactionProfile(-1, WeaponHitType.UNKNOWN, SourceUnitHurtState.NORMAL.getSourceRaw(),
-                0, 0, 0, SourceUnitHurtState.NORMAL, -1, false, 0, impactEffectPath, "minecraft-mob-hit");
+        return new SourceHitReactionProfile(-1, WeaponHitType.UNKNOWN, SourceUnitHurtState.NO_REACTION.getSourceRaw(),
+                0, 0, 0, SourceUnitHurtState.NO_REACTION, -1, false, 0, impactEffectPath, "minecraft-mob-hit");
     }
 
     public SourceHitReactionProfile {

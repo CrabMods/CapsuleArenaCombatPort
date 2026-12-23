@@ -113,8 +113,9 @@ public class CapsuleArena {
             NeoForge.EVENT_BUS.addListener(dev.capsulearena.client.audio.SourceHitConfirmationSoundInstance::onSoundSourceStarted);
             NeoForge.EVENT_BUS.addListener(dev.capsulearena.client.audio.SourceObsSoundInstance::onStreamingSourceStarted);
             NeoForge.EVENT_BUS.addListener(dev.capsulearena.client.audio.SourceHitConfirmationSoundInstance::onStreamingSourceStarted);
-            if (dev.capsulearena.test.ArenaBareMetalSniperMatrixTest.SCENARIO.equals(
-                    System.getProperty(dev.capsulearena.test.ArenaScenarioTests.SCENARIOS_PROP, ""))) {
+            // A batch starts with a comma-separated selection. The observer itself filters
+            // the active scenario when each sound actually starts.
+            if (Boolean.getBoolean(dev.capsulearena.test.ArenaRuntimeTests.ENABLED_PROP)) {
                 NeoForge.EVENT_BUS.addListener(dev.capsulearena.test.ArenaBareMetalSniperMatrixTest::sound);
             }
         }

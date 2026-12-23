@@ -2136,8 +2136,7 @@ name without folder or extension. Roles:
 The optional `mobContactEffect` object has an `impactEffectPath` string and a
 finite, nonnegative `impactScaleRaw` number. It selects the authored contact
 effect for an accepted hit by a host mob. The normal contact renderer consumes
-the path and scale. The damaged unit uses its authored ordinary hurt action
-and that action's sound. The host damage path owns the health change.
+the path and scale. The host damage path owns the health change. A host mob hit carries no mech reaction command and leaves movement and attack input active.
 
 A blank name, a texture without its size or another schema fails the load; a
 role the reader asks for and the table lacks throws at use. A distribution

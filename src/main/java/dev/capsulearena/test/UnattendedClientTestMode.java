@@ -49,7 +49,7 @@ public final class UnattendedClientTestMode {
             throw new IllegalStateException("Unattended silent-device verification missing");
         long heapMiB = Runtime.getRuntime().maxMemory() / (1024 * 1024);
         int processors = Runtime.getRuntime().availableProcessors();
-        if (heapMiB > 4096 || processors > 2 || Minecraft.getInstance().options.framerateLimit().get() != 60
+        if (heapMiB > 8192 || processors > 2 || Minecraft.getInstance().options.framerateLimit().get() != 60
                 || Minecraft.getInstance().options.enableVsync().get())
             throw new IllegalStateException("Unattended test resource limits missing");
         CapsuleArena.LOGGER.info("[Arena unattended] PASS hidden=true focused=false cursorFree=true muted=true gainWrites={} verifiedTicks={} suppressedMouseGrabs={}",

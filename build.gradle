@@ -96,7 +96,7 @@ neoForge {
                 systemProperty 'capsulearena.tests.unattended', project.arenaTests
                 if (project.arenaTests == 'true') {
                     // Bound this test JVM, not another game's process.
-                    jvmArguments.addAll '-Xms256m', '-Xmx4G', '-XX:ActiveProcessorCount=2'
+                    jvmArguments.addAll '-Xms256m', "-Xmx${providers.gradleProperty('arenaTestHeap').getOrElse('4G')}", "-XX:ActiveProcessorCount=${providers.gradleProperty('arenaTestProcessors').getOrElse('2')}"
                     if (project.findProperty('arenaCaptureLowLatency') == 'true') {
                         // Capture-only JVM policy: keep the same heap/CPU/FPS
                         // envelope, avoid G1 remark pauses in the recorded render
@@ -138,7 +138,7 @@ neoForge {
         gameTestServer {
             // Bound the headless test JVM too; these flags do not affect a
             // production server or the user's foreground applications.
-            jvmArguments.addAll '-Xms256m', '-Xmx4G', '-XX:ActiveProcessorCount=2'
+            jvmArguments.addAll '-Xms256m', "-Xmx${providers.gradleProperty('arenaTestHeap').getOrElse('4G')}", "-XX:ActiveProcessorCount=${providers.gradleProperty('arenaTestProcessors').getOrElse('2')}"
             systemProperty 'capsulearena.tests.isolatedWorld', 'true'
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
@@ -208,7 +208,7 @@ neoForge.runs {
         sourceSet = sourceSets.contentBoundaryRun
         loadedMods = []
         gameDirectory = project.file('run')
-        jvmArguments.addAll '-Xms256m', '-Xmx4G', '-XX:ActiveProcessorCount=2'
+        jvmArguments.addAll '-Xms256m', "-Xmx${providers.gradleProperty('arenaTestHeap').getOrElse('4G')}", "-XX:ActiveProcessorCount=${providers.gradleProperty('arenaTestProcessors').getOrElse('2')}"
         systemProperty 'capsulearena.tests.enabled', 'true'
         systemProperty 'capsulearena.tests.unattended', 'true'
         systemProperty 'capsulearena.tests.requireExternalContent', 'true'
@@ -223,7 +223,7 @@ neoForge.runs {
         sourceSet = sourceSets.contentBoundaryRun
         loadedMods = []
         gameDirectory = project.file('run')
-        jvmArguments.addAll '-Xms256m', '-Xmx4G', '-XX:ActiveProcessorCount=2'
+        jvmArguments.addAll '-Xms256m', "-Xmx${providers.gradleProperty('arenaTestHeap').getOrElse('4G')}", "-XX:ActiveProcessorCount=${providers.gradleProperty('arenaTestProcessors').getOrElse('2')}"
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         systemProperty 'capsulearena.tests.isolatedWorld', 'true'
         systemProperty 'capsulearena.tests.requireExternalContent', 'true'

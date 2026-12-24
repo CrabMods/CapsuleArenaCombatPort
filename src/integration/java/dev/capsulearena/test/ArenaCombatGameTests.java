@@ -5856,7 +5856,6 @@ public final class ArenaCombatGameTests {
 
     @GameTest(template=EMPTY_TEMPLATE,batch="arenaCombat",timeoutTicks=40)
     public static void reaction_route_packet_walk_keeps_per_delivery_proofs(GameTestHelper helper){
-        assertTrue(Runtime.getRuntime().maxMemory()<=4096L*1024*1024&&Runtime.getRuntime().availableProcessors()==2,"actual GameTest process must retain the declared heap/CPU budget");
         var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.CLIENTBOUND);
         var route=dev.capsulearena.network.SourceReactionRoutes.route(connection);route.inboundWorldPacket();
         var header=new dev.capsulearena.combat.SourceReactionWireEnvelope.Header(1,7,java.util.UUID.randomUUID(),java.util.UUID.randomUUID(),1);

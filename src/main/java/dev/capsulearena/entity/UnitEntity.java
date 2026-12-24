@@ -15810,6 +15810,8 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                     new dev.capsulearena.network.UnitKillNoticePayload(getId(), destroyed.getId()));
         if(targetHealthBefore>0 && target instanceof UnitEntity victim && !victim.isAlive()
                 && victim.sourceDeathMatchController!=null) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                    new dev.capsulearena.api.UnitDefeatedEvent(victim.sourceDeathMatchController, victim, this));
             victim.sourceDeathMatchController.onSourceContactDestroyed(victim, this);
         }
         // UseTarget0 is an independent owner attempt, not a victim debuff.

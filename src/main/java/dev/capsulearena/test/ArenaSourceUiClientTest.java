@@ -145,7 +145,9 @@ public final class ArenaSourceUiClientTest implements ArenaSourceDialogScreen.Fr
             int base = start.getPixelRGBA(x,y), actual = after.getPixelRGBA(x,y);
             double[] expected = {base & 255, (base >>> 8) & 255, (base >>> 16) & 255}; boolean painted = false, edge = false;
             if (viewport.contains(gx,gy)) for (var d : draws) {
-                if (sx < d.x() || sy < d.y() || sx >= d.x()+d.width() || sy >= d.y()+d.height()) continue;
+                // A pixel centre exactly on the outline may or may not be filled; .001 pixel covers rounding only.
+                double tie = .001/(viewport.scale()*guiScale);
+                if (sx < d.x()-tie || sy < d.y()-tie || sx > d.x()+d.width()+tie || sy > d.y()+d.height()+tie) continue;
                 // Exclude rasterization/nearest-texel ties, not an RGB tolerance for missing art.
                 if (Math.min(Math.min(sx-d.x(), d.x()+d.width()-sx), Math.min(sy-d.y(), d.y()+d.height()-sy))*viewport.scale()*guiScale < 1) { edge = true; break; }
                 var texture = image(d.texture());

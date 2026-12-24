@@ -25591,7 +25591,23 @@ public final class ArenaCombatGameTests {
             helper.succeed();
             return;
         }
-        builtinRoomRound(helper, builtin, 0);
+        // A form that is only reached by transforming is never offered in a room; every other unit must be.
+        var forms = builtin.stream().filter(id -> {
+            var entry = dev.capsulearena.hud.SourceUnitCatalog.bundled().entry(Integer.parseInt(id));
+            return entry != null && !entry.catalogEnabled();
+        }).toList();
+        var reached = new java.util.TreeSet<String>();
+        for (String id : builtin) {
+            if (forms.contains(id)) continue;
+            var change = UnitRegistry.getUnit(id).getTransformation();
+            while (change != null && forms.contains(change.getTargetUnitId()) && reached.add(change.getTargetUnitId())) {
+                change = UnitRegistry.getUnit(change.getTargetUnitId()).getTransformation();
+            }
+        }
+        assertTrue(reached.equals(new java.util.TreeSet<>(forms)), "every built-in unit hidden from the room catalog is "
+                + "reached by transforming from a selectable one: hidden=" + forms + " reached=" + reached);
+        CapsuleArena.LOGGER.info("[builtin units] transformed forms={}", forms);
+        builtinRoomRound(helper, builtin.stream().filter(id -> !forms.contains(id)).toList(), 0);
     }
 
     private static void builtinRoomRound(GameTestHelper helper, List<String> units, int index) {

@@ -188,7 +188,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                         if (ArenaRoomClient.waiting() || !(mc.screen instanceof ArenaRoomScreen room)) return null;
                         int expected = switch(aiDifficultyStep) {case 0->1;case 1->2;default->0;};
                         if (room.snapshot().aiDifficulty() != expected)
-                            throw new IllegalStateException("difficulty reply was not authoritative");
+                            throw new IllegalStateException("difficulty reply was not authoritative: expected "+expected+" got "+room.snapshot().aiDifficulty()+" status "+room.snapshot().status()+" revision "+room.snapshot().revision());
                         record("room AI difficulty="+room.snapshot().aiDifficulty()+" before registered D edge");
                         key(org.lwjgl.glfw.GLFW.GLFW_KEY_D);aiDifficultyStep++;return null;
                     }
@@ -481,7 +481,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                         });
                         record("actual-public-start-and-replicated-pilot-mount raw11; explicit-clock-advance");next();break;
                     }
-                    if(combat==null){combat=server(() -> {
+                    if(combat==null){record("music in battle: "+dev.capsulearena.arena.client.MatchMusicPlayer.playing());combat=server(() -> {
                         var p=pilot();var a=(UnitEntity)p.getVehicle();var b=(UnitEntity)guest.getVehicle();
                         if(a==null || b==null || !a.isSourceMatchCombatActive())throw new IllegalStateException("public mount/activation missing");
                         if(personal && (!(SourceRoomService.matchFor(p) instanceof SourcePersonalMatchController)
@@ -527,6 +527,12 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                         if (s.snapshot().mode()!=mode || s.snapshot().winner()!=expectedWinner
                                 || s.snapshot().stars1()!=expectedResultStock())
                             throw new IllegalStateException("result authority/score mismatch");
+                        var own=s.snapshot().seats().stream().filter(v->v.pilot().equals(mc.player.getUUID())).findFirst().orElseThrow();
+                        // 47C202/47C218: the attacker also gets the stars and the defeat; a marked leader counts five times.
+                        if(own.kills()<1 || own.stars()<own.kills() || mode!=11 && (own.kills()!=1 || own.stars()!=(mode==9?15:3)
+                                || s.snapshot().seats().stream().noneMatch(v->!v.pilot().equals(own.pilot()) && v.deaths()==1 && v.kills()==0)))
+                            throw new IllegalStateException("team pilot score mismatch "+own);
+                        record("team pilot score S2C stars="+own.stars()+" kills="+own.kills()+" deaths="+own.deaths());
                     }
                     arrange(1600,720,3);next();}
                 case 11 -> {
@@ -548,7 +554,13 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     }
     private static boolean capture(int count) {
         if(CAPTURES.size()<count){if(ticks>=4)captureRequested=true;return false;}
-        if(!CAPTURES.get(count-1).get("passed").getAsBoolean())throw new IllegalStateException("room framebuffer failed "+count);return true;
+        if(!CAPTURES.get(count-1).get("passed").getAsBoolean())throw new IllegalStateException("room framebuffer failed "+count);
+        // The observer compares the sprite canvas only; keep the finished frame with its text as well.
+        Path full=output.resolve((count-1)+"-full.png");
+        if(!Files.exists(full))try(var image=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())){image.writeToFile(full);}
+        catch(java.io.IOException error){throw new IllegalStateException("room screenshot",error);}
+        record("music at capture "+count+": "+dev.capsulearena.arena.client.MatchMusicPlayer.playing());
+        return true;
     }
     private static int expectedResultStock(){
         if(mode==11)return aiExpectedStars;

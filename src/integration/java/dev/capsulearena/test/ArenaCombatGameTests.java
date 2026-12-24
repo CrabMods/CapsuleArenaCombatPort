@@ -3148,6 +3148,55 @@ public final class ArenaCombatGameTests {
         });
     }
 
+    /** A swing the bot has started may finish after its target gets away, but the bot must not keep swinging at a target
+     * outside the blade's range just because it can still see it. */
+    @GameTest(template="wide_room",batch="arenaImportedAiRoute",timeoutTicks=420 + SCRIPT_AI_ARENA_SETUP_TICKS)
+    public static void built_in_ai_stops_swinging_when_its_target_leaves_melee_range(GameTestHelper helper) {
+        inTickingScriptAiArena(helper, 25, 34, () -> exerciseAiMeleeEscape(helper));
+    }
+
+    private static void exerciseAiMeleeEscape(GameTestHelper helper) {
+        for(int x=0;x<=25;x++)for(int z=0;z<=34;z++)helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+        var ai=new dev.capsulearena.ai.SourceAiMatchController(helper.getLevel(),180,2);
+        ai.configureAi(dev.capsulearena.ai.AiPolicyRegistry.select(1));
+        var forms=dev.capsulearena.battle.SourceRoomUnitBanks.forms(10001,11);
+        var origin=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(12,1,4)));
+        var bot=ai.spawnPracticeBot(java.util.UUID.randomUUID(),2,"10001",forms,origin,0);
+        var target=ai.spawn(java.util.UUID.randomUUID(),1,"10001",forms,origin.add(0,0,2),180);
+        assertTrue(bot!=null&&target!=null,"melee fixture uses real imported actors");
+        target.setNoAi(true);assertTrue(ai.start(),"melee match starts normally");
+        int[] escapedAt={-1},action={0},swings={0};
+        boolean[] otherDecision={false};
+        var trace=new ArrayList<String>();
+        for(int tick=1;tick<400;tick++){
+            int now=tick;
+            helper.runAfterDelay(tick,()->{
+                var state=bot.getAttackFSM().getCurrentState();
+                if(escapedAt[0]<0){
+                    if(state!=AttackState.MELEE_ATTACK)return;
+                    target.teleportTo(origin.x,origin.y,origin.z+26);
+                    escapedAt[0]=now;action[0]=bot.getCombatActionSequence();
+                    return;
+                }
+                if(now-escapedAt[0]>80)return;
+                float range=bot.getSourceEffectiveWeaponRange(bot.getAttackFSM().getWeaponSlot(bot.getAttackFSM().getActiveSlot()));
+                if(bot.getCombatActionSequence()!=action[0]){
+                    action[0]=bot.getCombatActionSequence();
+                    if(state==AttackState.MELEE_ATTACK&&bot.distanceTo(target)>range)swings[0]++;
+                }
+                var view=ai.observeAi(bot);
+                otherDecision[0]|=view!=null&&!view.decision().equals("active-melee");
+                if((now-escapedAt[0])%10==0)trace.add((now-escapedAt[0])+":"+state+":"+bot.distanceTo(target)+":"+range+":"+view);
+            });
+        }
+        helper.runAfterDelay(401,()->{
+            ai.close();
+            assertTrue(escapedAt[0]>0,"the bot must start a real swing at an adjacent target");
+            assertTrue(swings[0]<=1&&otherDecision[0],"out-of-range swings="+swings[0]+" resumed="+otherDecision[0]+" "+trace);
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = EMPTY_TEMPLATE, batch = "arenaImportedAi", timeoutTicks = 580)
     public static void imported_ai_three_difficulties_use_live_weapon_paths_and_owned_cleanup(GameTestHelper helper) {
         var controller = new dev.capsulearena.ai.SourceAiMatchController[1];

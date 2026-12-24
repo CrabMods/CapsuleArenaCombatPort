@@ -340,8 +340,12 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                                 var attack=b.getAttackFSM().getCurrentState();
                                 boolean sourceTracking=ai.usesScriptAi() && attack==dev.capsulearena.combat.AttackState.MELEE_TRACKING
                                         && b.getAttackFSM().getMeleeTargetId()==pilot().getVehicle().getId();
-                                return b.position().distanceToSqr(aiInitialPosition)>1
-                                        && (b.getMovementInputSnapshot().isMoving() || sourceTracking);
+                                boolean travelled=b.position().distanceToSqr(aiInitialPosition)>1;
+                                boolean moving=b.getMovementInputSnapshot().isMoving();
+                                if (ticks%20==0) record("bot wait "+ticks+": pilot="+pilot().getVehicle().position()+" bot="+b.position()
+                                        +" from="+aiInitialPosition+" moving="+moving+" attack="+attack
+                                        +" alive="+b.isAlive()+" respawning="+b.isSourceRespawning());
+                                return travelled && (moving || sourceTracking);
                             });return null;
                         }
                         if(!aiMovementFinished) {

@@ -103,11 +103,13 @@ public final class ArenaBoostGaugeClientTest {
                 }
                 if(state==1&&g.getServerSyncedMovementFsmState()==MovementState.WAIT){
                     if(activeScenario.equals(AIR_SCENARIO)){
+                        // Space during BoostDash queues the air state from Ground directly (0x6D53F0),
+                        // without Start, so END reads Jump's air state from its first update.
                         boolean candidate=g.getSourceControllerPhases().stream().anyMatch(p->p.phase().equals("CLIENT_MOVE")
-                                &&p.moveState()==MovementState.BOOST_END&&p.endJump48()==dev.capsulearena.movement.SourceGaugeRuntime.Truth.UNKNOWN
-                                &&p.jump().current()==dev.capsulearena.movement.SourceJumpActionRuntime.START
-                                &&p.jump().pending()==dev.capsulearena.movement.SourceJumpActionRuntime.JUMP);
-                        if(!candidate)throw new IllegalStateException("real client lost the interleaved terminal window or fabricated raw knowledge");
+                                &&p.moveState()==MovementState.BOOST_END&&p.endJump48()==dev.capsulearena.movement.SourceGaugeRuntime.Truth.YES
+                                &&p.jump().current()==dev.capsulearena.movement.SourceJumpActionRuntime.JUMP
+                                &&p.jump().pending()==0);
+                        if(!candidate)throw new IllegalStateException("the client boost end did not read the air state");
                         if(!airJumpReleased){jump(false);airJumpReleased=true;}
                     }else if(!SEEN.containsAll(Set.of(3,4,5))||!DRAWN.containsAll(Set.of(3,4,5)))
                         throw new IllegalStateException("ordinary boost input/render phase missing: "+SEEN+" / "+DRAWN);
@@ -119,13 +121,15 @@ public final class ArenaBoostGaugeClientTest {
             }
             if(stage==7){if(!fence.isDone())return null;serverFinal=fence.join();verifyFence(serverFinal);
                 if(activeScenario.equals(AIR_SCENARIO)){
+                    // The server opens no jump action for this entry; its END still reads the air
+                    // state and goes straight to WAIT (0x6DB1C0), as the client's does.
                     boolean early=false;
                     for(var value:serverFinal.getAsJsonArray("controllerPhases")){
                         var p=value.getAsJsonObject();if(p.get("phase").getAsString().equals("MOVE")
-                                &&p.get("moveState").getAsString().equals("BOOST_END")&&p.get("endJump48").getAsString().equals("UNKNOWN")
-                                &&p.getAsJsonObject("jump").get("current").getAsInt()==2&&p.getAsJsonObject("jump").get("pending").getAsInt()==3)early=true;
+                                &&p.get("moveState").getAsString().equals("BOOST_END")&&p.get("endJump48").getAsString().equals("YES")
+                                &&!p.get("movePending").isJsonNull()&&p.get("movePending").getAsString().equals("WAIT"))early=true;
                     }
-                    if(!early)throw new IllegalStateException("actual C2S/server source order lost the terminal window or fabricated contact provenance");
+                    if(!early)throw new IllegalStateException("the server boost end did not read the air state");
                 }
                 PacketDistributor.sendToServer(new BareMetalMovementLoadoutPayload(""));next(8);return null;}
             if(stage==8){if(!g.getSourceCustomMovementSkillIds().isEmpty())return null;
@@ -144,7 +148,12 @@ public final class ArenaBoostGaugeClientTest {
                     ||!r.get("disposition").getAsString().equals("APPLIED")||r.get("amount").getAsFloat()!=amount
                     ||Float.floatToRawIntBits(r.get("before").getAsFloat()-amount)!=Float.floatToRawIntBits(r.get("after").getAsFloat()))
                 throw new IllegalStateException("actual P1 source frame/result differs: "+e);
-            if(previous!=null&&Float.floatToRawIntBits(previous)!=Float.floatToRawIntBits(r.get("before").getAsFloat()))
+            // Held Space in the air adds P3 (0x6D6490) after each P1; the press itself is free (0x6D53F0).
+            float held=(float)((1.0-(double)c.get("ba8").getAsFloat())*(double)c.get("c10").getAsFloat()*1.75);
+            float before=r.get("before").getAsFloat();
+            boolean heldInAir=activeScenario.equals(AIR_SCENARIO)&&previous!=null
+                    &&Float.floatToRawIntBits(previous-held)==Float.floatToRawIntBits(before);
+            if(previous!=null&&!heldInAir&&Float.floatToRawIntBits(previous)!=Float.floatToRawIntBits(before))
                 throw new IllegalStateException("generic Move debit/regen ran between actual P1 calls");
             previous=r.get("after").getAsFloat();
         }

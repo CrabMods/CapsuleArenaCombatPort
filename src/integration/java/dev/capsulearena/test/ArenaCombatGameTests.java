@@ -10503,6 +10503,99 @@ public final class ArenaCombatGameTests {
         });
     }
 
+    /** jump_03 takes the slot of a scope preparation begun in the air (0x6D6AC0 -> 0xBF27B0), so
+     * Sniping (0x6B8810) is ready with the next update instead of after its whole action. */
+    @GameTest(template=EMPTY_TEMPLATE,batch="arenaMovement",timeoutTicks=200)
+    public static void landing_replaces_a_scope_preparation_begun_in_the_air(GameTestHelper helper){
+        scopeAcrossLanding(helper,false);
+    }
+
+    /** A scope requested during the landing replaces jump_03; the ground state that receipt
+     * requests plays wait_01 (0x6D5900) over the preparation, which is ready one update later. */
+    @GameTest(template=EMPTY_TEMPLATE,batch="arenaMovement",timeoutTicks=200)
+    public static void a_scope_begun_during_the_landing_is_ready_after_the_ground_action(GameTestHelper helper){
+        scopeAcrossLanding(helper,true);
+    }
+
+    private static void scopeAcrossLanding(GameTestHelper helper,boolean duringLanding){
+        helper.setBlock(new BlockPos(2,5,2),Blocks.STONE);
+        var owner=spawn(helper,new BlockPos(2,6,2),"10005");
+        var pilot=helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        assertTrue(pilot.startRiding(owner,true),"live input must use mounted pilot");
+        owner.setWeaponSlot(2);
+        owner.setNoGravity(true);owner.setOnGround(false);owner.getBoostSystem().setBoostGauge(100);
+        owner.queueNetworkMovementControlInput(new dev.capsulearena.network.MovementControlInputPayload(
+                true,true,false,false,false,0,0,new dev.capsulearena.movement.SourceJumpGaugeFrame(1,"10005",
+                        owner.getCombatActionSequence(),dev.capsulearena.movement.SourceJumpGaugeFrame.Phase.GROUND_START)));
+        var fsm=owner.getAttackFSM();
+        int[] phase={0},scoped={0},landed={0};
+        helper.onEachTick(()->{
+            var jump=owner.getSourceJumpActionSnapshot();
+            if(phase[0]==0){
+                if(jump.current()!=dev.capsulearena.movement.SourceJumpActionRuntime.JUMP||jump.rawStartRetained())return;
+                if(!duringLanding)fsm.tryToggleSniping(2);
+                phase[0]=1;return;
+            }
+            if(phase[0]==1){
+                if(!duringLanding){
+                    assertTrue(jump.available(),"the scope keeps the air state: "+jump.disposition());
+                    if(fsm.getCurrentState()!=AttackState.SNIPING)return;
+                    if(++scoped[0]<4)return;
+                    assertTrue(!fsm.isSniperPrepared(),"the preparation is still running in the air");
+                }
+                owner.queueNetworkMovementControlInput(new dev.capsulearena.network.MovementControlInputPayload(false,false,false,false,false,0));
+                owner.setNoGravity(false);owner.setOnGround(true);phase[0]=2;return;
+            }
+            if(phase[0]==2){
+                if(duringLanding&&fsm.getCurrentState()==AttackState.IDLE){
+                    if(jump.current()==dev.capsulearena.movement.SourceJumpActionRuntime.LANDING)fsm.tryToggleSniping(2);
+                    else assertTrue(jump.available(),"the landing is still to come: "+jump.disposition());
+                    return;
+                }
+                landed[0]++;
+                assertTrue(fsm.getCurrentState()==AttackState.SNIPING,"the scope outlives the landing: "+fsm.getCurrentState());
+                if(!fsm.isSniperPrepared()){
+                    assertTrue(landed[0]<=3,"the landing must end the preparation: "+jump);return;
+                }
+                fsm.tryAttack(2);phase[0]=3;return;
+            }
+            assertTrue(fsm.getCurrentState()==AttackState.SNIPER_ATTACK,"the ready scope fires at once: "+fsm.getCurrentState());
+            pilot.stopRiding();owner.discard();helper.succeed();
+        });
+    }
+
+    /** 0x6AD680 selects its aim point on the unit shapes its volume tests. A reticle on the
+     * Minecraft box above the unit's scene sphere selects the far point, and the beam from the
+     * lower muzzle still crosses the sphere. */
+    @GameTest(template=EMPTY_TEMPLATE,batch="arenaWave0147",timeoutTicks=200)
+    public static void a_scoped_beam_over_the_unit_sphere_still_hits_the_unit(GameTestHelper helper){
+        var owner=spawn(helper,new BlockPos(2,2,2),"10005");
+        var target=spawn(helper,new BlockPos(2,2,13),"10001");
+        for(var unit:List.of(owner,target)){unit.setNoAi(true);unit.setNoGravity(true);unit.setYRot(0f);}
+        target.setPos(owner.getX(),owner.getY(),owner.getZ()+11);
+        var pilot=helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pilot.setYRot(0f);
+        assertTrue(pilot.startRiding(owner,true),"live input must use mounted pilot");
+        owner.setWeaponSlot(2);
+        var fsm=owner.getAttackFSM();
+        var sphere=target.getSourceSceneTargetSphere();
+        double aimY=target.getBoundingBox().maxY-0.05;
+        assertTrue(aimY>sphere.center().y+sphere.radiusBlocks(),"the reticle passes over the sphere and through the box");
+        var camera=new Vec3(owner.getX(),aimY,owner.getZ()-8);
+        float full=target.getHealth();
+        int[] fired={0};
+        fsm.tryToggleSniping(2);
+        helper.onEachTick(()->{
+            assertTrue(owner.updateWorldCameraAimSnapshot(true,camera,new Vec3(0,0,1),128f,false,null,null,true),"camera snapshot accepted");
+            if(fired[0]==0){
+                if(!fsm.isSniperPrepared())return;
+                fsm.tryAttack(2);fired[0]=1;return;
+            }
+            if(target.getHealth()<full){pilot.stopRiding();owner.discard();target.discard();helper.succeed();return;}
+            assertTrue(++fired[0]<40,"the beam missed the unit under the reticle");
+        });
+    }
+
     /** MeleeTrackingUpdate 0x697600 ends its loop on an attack press (+0xDCD) only once
      * its loop count +0xBBC has reached 15; an earlier press is lost (the tracking state
      * never calls the attack head). */

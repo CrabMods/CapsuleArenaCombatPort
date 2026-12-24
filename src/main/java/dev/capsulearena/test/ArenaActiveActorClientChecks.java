@@ -56,6 +56,8 @@ public final class ArenaActiveActorClientChecks {
     /** Closest approach of the tracked actor to the victim, and its last Fang state, for the report. */
     private static double closestApproach = Double.MAX_VALUE;
     private static String actorStates = "";
+    /** Camera distance of the tracked actor at its latest sound event, in source units. */
+    private static double soundListenerDistanceRaw = -1;
     private static int maximumRendered, maximumAttacks, maximumSoundEvents, soundStarts;
     private static long maximumModelDraws;
     private static float targetHealth;
@@ -142,13 +144,18 @@ public final class ArenaActiveActorClientChecks {
         boolean stolenCase = !retargetOnly && (test.weapon == 45068 || stolenStatCase);
         if (++ticks > 280) return fail("timeout stage=" + stage + " unit=" + test.unit
                 + " closestApproach=" + (closestApproach == Double.MAX_VALUE ? "none" : String.format(java.util.Locale.ROOT, "%.2f", closestApproach))
-                + " actorStates=" + actorStates);
+                + " actorStates=" + actorStates
+                + " attacks=" + maximumAttacks + "/" + test.attacks + " rendered=" + maximumRendered + " draws=" + maximumModelDraws
+                + " soundEvents=" + maximumSoundEvents + " soundStarts=" + soundStarts + " soundFrames=" + soundFrames
+                + " soundListenerDistanceRaw=" + soundListenerDistanceRaw
+                + " actorAlive=" + (minecraft.level.getEntity(actorId) != null)
+                + " targetHp=" + (minecraft.level.getEntity(targetId) instanceof net.minecraft.world.entity.LivingEntity living ? living.getHealth() : -1) + "/" + targetHealth);
         if (stage == 0) {
             ArenaRuntimeTests.releasePrimaryAttack();
             if (!registered) { NeoForge.EVENT_BUS.addListener(SOUND_LISTENER); registered = true; }
             active = true;
             maximumRendered = maximumAttacks = maximumSoundEvents = soundStarts = aimTicks = 0; lockRequested = false;
-            closestApproach = Double.MAX_VALUE; actorStates = "";
+            closestApproach = Double.MAX_VALUE; actorStates = ""; soundListenerDistanceRaw = -1;
             maximumModelDraws = 0;
             soundFrames = List.of(); actorId = targetId = -1;
             ownershipObserved = false;
@@ -165,7 +172,11 @@ public final class ArenaActiveActorClientChecks {
             // A Fang leaves its birth node first (22111's rear nodes face away from the target)
             // and must come round within its 2700-unit range, so it gets the near target as well.
             boolean fang = dev.capsulearena.combat.SourceFangActorProfile.forWeapon(test.weapon) != null;
-            boolean needsNearTarget = fang || profile != null && profile.actorTypeRaw() == 2;
+            // A case that must be heard also needs the near target. Register3DSound (zoa_sound 10004880)
+            // rebinds a sample slot without touching its +0x20 maximum distance, so a slot last used by
+            // a 2000-unit item or movement sound rejects a contact at the 2400-unit flight distance.
+            boolean audible = !test.sound.isBlank();
+            boolean needsNearTarget = fang || audible || profile != null && profile.actorTypeRaw() == 2;
             var request = new BareMetalCombatFixturePayload(test.unit,
                     stolenCase ? "funnel_steal" : needsNearTarget ? "active_main_funnel" : "funnel");
             generation = request.generation(); PacketDistributor.sendToServer(request);
@@ -322,7 +333,11 @@ public final class ArenaActiveActorClientChecks {
                     ? actor.getSourceFangAttackCount() : actor.getSourceFunnelAttackCount());
             maximumSoundEvents = Math.max(maximumSoundEvents, ArenaProjectileRenderer.sourceActorSoundEvents(actorId));
             var frames = ArenaProjectileRenderer.sourceActorSoundFrames(actorId);
-            if (frames.size() > soundFrames.size()) soundFrames = frames;
+            if (frames.size() > soundFrames.size()) {
+                soundFrames = frames;
+                soundListenerDistanceRaw = minecraft.gameRenderer.getMainCamera().getPosition().distanceTo(actor.position())
+                        * dev.capsulearena.movement.ArenaMovementSpatialAdapter.SOURCE_WORLD_UNITS_PER_MINECRAFT_BLOCK;
+            }
         }
         boolean linkedOnly = test.attacks == 0;
         if (maximumRendered < 2 || maximumModelDraws == 0

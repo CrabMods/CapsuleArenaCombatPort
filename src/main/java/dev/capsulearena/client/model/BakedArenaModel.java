@@ -660,15 +660,7 @@ public class BakedArenaModel {
         String baseName = (lastDot >= 0) ? filename.substring(0, lastDot) : filename;
 
         // Numeric ids and named TXRS leaves; SourceAssetNamespace folds the case.
-        if (baseName.isEmpty()) return null;
-        for (int i = 0; i < baseName.length(); i++) {
-            char c = baseName.charAt(i);
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-                    || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
-                return null;
-            }
-        }
-        return baseName;
+        return dev.capsulearena.data.SourceAssetNamespace.isTextureLeaf(baseName) ? baseName : null;
     }
 
     /**

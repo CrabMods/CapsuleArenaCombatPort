@@ -560,6 +560,7 @@ public class AttackFSM {
     private boolean pendingSniperRelease;
     private boolean releaseScopeAfterPilotShot;
     private int pendingSniperPresses,pendingSniperPressSlot,sniperPrepareTicks;
+    private boolean sniperPreparationEnded;
     private boolean sourceKnockdownBackSelected;
     private int sourceStunScaleClassRaw = -1;
     private float sourceDynamicStunMultiplier = 1.0f;
@@ -877,6 +878,10 @@ public class AttackFSM {
         runtimeBridge.beforeAttackControllerSourceUpdate(owner,currentTick,substep);
         // The state whose update runs in this source update; it decides 0x6B6570 below.
         AttackState slotUpdateState=currentState;
+        if(sniperPreparationEnded){
+            sniperPreparationEnded=false;
+            if(currentState==AttackState.SNIPING)sniperPrepareTicks=0;
+        }
         consumePendingOrdinaryRangeDescriptor(currentTick);
         boolean sameModelOwner=modelClock==ownerAxisMotionCursor&&modelMessages==primaryMessageCursor
                 &&modelState==currentState&&modelSlot==activeSlot;
@@ -1616,6 +1621,18 @@ public class AttackFSM {
     }
     public boolean isSniperPrepared() {return currentState==AttackState.SNIPING && sniperPrepareTicks==0;}
 
+    /** The scope's preparation action (0x698B90 -> +0x224) is still running. */
+    public boolean isSniperPreparing() {return currentState==AttackState.SNIPING && sniperPrepareTicks>0;}
+
+    /**
+     * Another writer took the preparation's model slot in this source update. 0xBF27B0 reports the
+     * replaced one-shot as ended to the next update, where Sniping (0x6B8810) accepts any status-1
+     * receipt of its handle as ready (+0x222), before it reads the held attack key.
+     */
+    public void sniperPreparationReplaced() {
+        if(isSniperPreparing())sniperPreparationEnded=true;
+    }
+
     /** Explicit scope-exit request. Physical keyboard input uses tryToggleSniping. */
     public void tryReleaseSniping() {
         if(currentState==AttackState.SNIPING)pendingSniperRelease = true;
@@ -2027,6 +2044,8 @@ public class AttackFSM {
         sourceRangeTerminalPending=false;
         stationaryShotReplaced=false;
         if(nextState==AttackState.IDLE)sourceJumpLoopAllowed=true;
+        // SnipingInit 0x698B90 and SniperAttackInit 0x698D40 write Attack +0xB39 = 0.
+        else if(nextState==AttackState.SNIPING||nextState==AttackState.SNIPER_ATTACK)sourceJumpLoopAllowed=false;
         if(nextState==AttackState.RANGE_ATTACK)sourceRangeMovementOpen=false;
         var outgoingRawCursor=ownerAxisMotionCursor;
         if (!retainMeleeRawPlayback) ownerAxisMotionCursor = null;
@@ -2226,6 +2245,7 @@ public class AttackFSM {
         if((nextState==AttackState.SPECIAL_RUSH_ATTACK||nextState==AttackState.SPECIAL_RUSH_COMBO)
                 &&activeSourceActionTiming!=null)rushActionSourceUpdate=0;
         if(nextState==AttackState.SNIPING)sniperPrepareTicks=activeAnimationDurationTicks;
+        sniperPreparationEnded=false;
         runtimeBridge.onAttackActionEntered(owner,previousState,nextState,activeSlot,
                 activeAnimationToken,activePlaybackRate);
 

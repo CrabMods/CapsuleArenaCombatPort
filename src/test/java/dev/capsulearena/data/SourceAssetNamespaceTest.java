@@ -78,6 +78,8 @@ class SourceAssetNamespaceTest {
         assertEquals("skin7",SourceAssetNamespace.textureKey("body","skin7"));
         assertEquals("skino2",SourceAssetNamespace.textureKey("body","skinO2"));
         assertEquals("tw20120113_skino2",SourceAssetNamespace.textureKey("tw20120113_3173","skinO2"));
+        assertEquals("body.dds",SourceAssetNamespace.textureKey("body","Body.dds"));
+        assertThrows(IllegalArgumentException.class,()->SourceAssetNamespace.textureKey("body","..body"));
     }
     @Test void currentExternalOverridesRetainTheirExactOriginalRoot() {
         assertEquals("3173",SourceAssetNamespace.externalOverrideKey(ContentIdentity.namespace(),(ContentIdentity.root()+"/models/3173.mod"),(ContentIdentity.root()+"/models/"),".mod"));

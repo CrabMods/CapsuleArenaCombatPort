@@ -5,14 +5,9 @@ import dev.capsulearena.ModEntities;
 import dev.capsulearena.combat.AttackState;
 import dev.capsulearena.entity.UnitEntity;
 import dev.capsulearena.network.BareMetalTestControlPayload;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -25,7 +20,7 @@ public final class ArenaMeleeAcquisitionClientTest {
     private static String lossCase;
     private static Vec3 positionBeforeLoss;
 
-    private record Fixture(ServerLevel world, int nearby, int distant, Map<BlockPos, BlockState> wall) {}
+    private record Fixture(ServerLevel world, int nearby, int distant) {}
     private ArenaMeleeAcquisitionClientTest() {}
 
     public static void resetForBatch() {
@@ -160,14 +155,10 @@ public final class ArenaMeleeAcquisitionClientTest {
         Vec3 origin = owner.position();
         var near = spawn(world, lossCase.isEmpty() ? new Vec3(origin.x + 2, cameraHeight, origin.z + 6)
                 : new Vec3(origin.x, cameraHeight, origin.z + 14));
-        var far = spawn(world, origin.add(4.5, 0, 22));
-        Map<BlockPos, BlockState> wall = new LinkedHashMap<>();
-        for (int y = 0; lossCase.isEmpty() && y < 7; y++) {
-            BlockPos pos = BlockPos.containing(origin.x + 1, origin.y + y, origin.z + 3);
-            wall.put(pos, world.getBlockState(pos));
-            world.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
-        }
-        fixture = new Fixture(world, near.getId(), far.getId(), wall);
+        // Both stand in the open and inside the melee's 20-block tracking reach: an unlocked press
+        // admits neither a hidden nor a farther target, and only the ranking is under test.
+        var far = spawn(world, origin.add(3.7, 0, 18));
+        fixture = new Fixture(world, near.getId(), far.getId());
     }
 
     private static UnitEntity spawn(ServerLevel level, Vec3 position) {
@@ -182,17 +173,8 @@ public final class ArenaMeleeAcquisitionClientTest {
     }
 
     private static void restore() {
-        Fixture state = fixture;
         fixture = null;
-        if (state == null) {
-            restored = true;
-            return;
-        }
-        state.world().getServer().execute(() -> {
-            state.wall().forEach(state.world()::setBlockAndUpdate);
-            restored = state.wall().entrySet().stream()
-                    .allMatch(e -> state.world().getBlockState(e.getKey()) == e.getValue());
-        });
+        restored = true;
     }
 
     private static Integer fail(String message) {

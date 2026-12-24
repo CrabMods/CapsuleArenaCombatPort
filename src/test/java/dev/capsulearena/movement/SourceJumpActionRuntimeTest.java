@@ -226,6 +226,14 @@ class SourceJumpActionRuntimeTest {
         assertEquals(SourceJumpActionRuntime.GROUND,jump.snapshot().pending());
         jump.advanceSourceUpdate();assertFalse(jump.snapshot().available());
     }
+    @Test void landingOverAnAttackOneShotReadsItsReceiptWithTheNextUpdate(){
+        var jump=airborne();jump.queueLanding(landingProfile(),16,1);
+        jump.beginSourceUpdate();jump.observeAttackOneShot(true);jump.finishAfterAttack(false,false);
+        assertEquals(SourceJumpActionRuntime.LANDING,jump.snapshot().effectiveState());
+        jump.beginSourceUpdate();jump.observeAttackOneShot(false);jump.finishAfterAttack(false,false);
+        assertEquals(SourceJumpActionRuntime.GROUND,jump.snapshot().pending());
+        jump.advanceSourceUpdate();assertFalse(jump.snapshot().available());
+    }
     @Test void landingOverARetainedEndedStartReadsItsReceiptInTheSameDispatch(){
         var jump=new SourceJumpActionRuntime();jump.admit("10001",pilot,profile(),4,2);
         for(int n=0;n<100&&jump.snapshot().current()!=SourceJumpActionRuntime.JUMP;n++){

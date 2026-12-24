@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextureResolverTest {
@@ -24,8 +26,10 @@ class TextureResolverTest {
         assertTrue(source.contains("sourceTexturePath.replace('\\\\', '/')"));
         assertTrue(source.contains("normalised.lastIndexOf('/')"));
         assertTrue(source.contains("basename.lastIndexOf('.')"));
-        assertTrue(source.contains("if (stem.isEmpty() || !stem.matches(\"[A-Za-z0-9_-]+\")) return null;"));
-        assertTrue(source.contains("return stem.toLowerCase(java.util.Locale.ROOT);"));
+        assertEquals("0487",TextureResolver.extractTextureId("Txrs\\0487.txr"));
+        assertEquals("glow7a",TextureResolver.extractTextureId("fxrs\\Glow7a.txr"));
+        assertEquals("body.dds",TextureResolver.extractTextureId("Txrs\\Body.dds.txr"));
+        assertNull(TextureResolver.extractTextureId("Txrs\\name #5.bmp.txr"));
     }
 
     @Test

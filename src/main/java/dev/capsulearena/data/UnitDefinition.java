@@ -937,7 +937,7 @@ public final class UnitDefinition {
                     String id = arr.get(i).getAsString();
                     // Numeric texture IDs (e.g. "0487") and lower-case named TXRS leaves
                     // (e.g. "skin7"), as the material table names them; skip bone names like "Toe0Nub"
-                    if (id.matches("[a-z0-9_-]+")) {
+                    if (SourceAssetNamespace.isTextureLeaf(id) && id.equals(id.toLowerCase(Locale.ROOT))) {
                         validIds.add(id);
                     }
                 }

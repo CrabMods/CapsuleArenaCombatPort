@@ -120,6 +120,12 @@ public final class ArenaScenarioTests {
             new Scenario(ArenaBareMetalWeaponNodesTest.SCENARIO, failures -> {
                 failures.add("weapon nodes require asynchronous actual-client execution"); return 1;
             }),
+            new Scenario(ArenaUnitMaterialsClientTest.SCENARIO, failures -> {
+                failures.add("unit materials require asynchronous actual-client rendering"); return 1;
+            }),
+            new Scenario(ArenaScopeLandingClientTest.SCENARIO, failures -> {
+                failures.add("scope landing requires asynchronous real-key client execution"); return 1;
+            }),
             new Scenario(ArenaWeaponSelectionClientTest.SCENARIO, failures -> {
                 failures.add("weapon selection requires asynchronous real-key renderer execution"); return 1;
             }),

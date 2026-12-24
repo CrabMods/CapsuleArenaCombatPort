@@ -105,19 +105,6 @@ public final class TextureResolver {
         return res;
     }
 
-    private static boolean isPlainTextureStem(String stem) {
-        int len = stem.length();
-        if (len == 0) return false;
-        for (int i = 0; i < len; i++) {
-            char c = stem.charAt(i);
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-                    || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     @Nullable
     public static String extractTextureId(@Nullable String sourceTexturePath) {
         if (sourceTexturePath == null || sourceTexturePath.isEmpty()) return null;
@@ -136,8 +123,8 @@ public final class TextureResolver {
         int dot = basename.lastIndexOf('.');
         String stem = (dot >= 0) ? basename.substring(0, dot) : basename;
 
-        // Numeric ids ("0445") and named leaves ("glow7a"); anything else is not a resource name.
-        String id = isPlainTextureStem(stem) ? stem.toLowerCase(java.util.Locale.ROOT) : null;
+        // Numeric ids ("0445") and named leaves ("glow7a", "body.dds"); anything else is not a resource name.
+        String id = dev.capsulearena.data.SourceAssetNamespace.isTextureLeaf(stem) ? stem.toLowerCase(java.util.Locale.ROOT) : null;
         ID_CACHE.putIfAbsent(sourceTexturePath, Optional.ofNullable(id));
         return id;
     }

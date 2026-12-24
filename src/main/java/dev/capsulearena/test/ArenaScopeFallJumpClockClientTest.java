@@ -22,13 +22,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A scope begun in a fall makes the next jump resume the last jump's clock. SnipingInit
+ * A scope ended in a fall returns to the air state with the last jump's clock. SnipingInit
  * 0x698B90 sets Attack +0xAE0 without terrain or object contact; while it is set the air
- * state's init 0x6D68A0 leaves the clock (+0xB8) where the last air state left it, and
- * Ground, Start and the landing never write it. A jump released early leaves the clock low;
- * after a walk off a high platform, a scope and its exit, the start from Ground continues the
- * curve from there instead of from zero. Real slot, scope, Space and forward input; the
- * platform is a test fixture.
+ * state's init 0x6D68A0 leaves the clock (+0xB8) where the last air state left it. The scope's
+ * exit 0x68CEE0 queues that air state itself when there is no terrain (+0xBC) or object
+ * (+0xD8C) contact. Space is then the second jump, which restarts the clock (0x6D6490). A jump
+ * released early leaves the clock low; the unit walks off a high platform, scopes, leaves the
+ * scope and presses Space. Real slot, scope, Space and forward input; the platform is a test
+ * fixture.
  */
 public final class ArenaScopeFallJumpClockClientTest {
     public static final String SCENARIO = "runtime_input_scope_fall_jump_clock";
@@ -36,13 +37,13 @@ public final class ArenaScopeFallJumpClockClientTest {
     /** 10002 slot 2: scoped weapon 42010. */
     private static final int SCOPE_SLOT = 2;
     private static final int SCOPE_WEAPON = 42010;
-    /** Space held this long leaves the clock well inside the curve. */
-    private static final int HOLD_TICKS = 6;
+    /** Space held until the clock reaches this leaves it well inside the curve, whatever the start action took. */
+    private static final int HOLD_FRAMES = 9;
     private static final double PLATFORM_RISE = 40.0;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static int stage, ticks, generation, failures, framesAtLanding, framesAfterStart;
+    private static int stage, ticks, generation, failures, framesAtLanding, framesAfterSecondJump;
     private static double startY, platformY;
-    private static boolean done, pillarPlaced, clockKeptOnGround, scopeEntered, scopeLeft, clockResumed;
+    private static boolean done, pillarPlaced, clockKeptOnGround, scopeEntered, scopeLeft, secondJumpRestarted;
     private static Path output;
     private static final List<JsonObject> TRACE = new java.util.ArrayList<>(), ARTIFACTS = new java.util.ArrayList<>();
 
@@ -50,9 +51,9 @@ public final class ArenaScopeFallJumpClockClientTest {
 
     public static void resetForBatch() {
         cleanup();
-        stage = ticks = generation = failures = framesAtLanding = framesAfterStart = 0;
+        stage = ticks = generation = failures = framesAtLanding = framesAfterSecondJump = 0;
         startY = platformY = 0;
-        done = pillarPlaced = clockKeptOnGround = scopeEntered = scopeLeft = clockResumed = false;
+        done = pillarPlaced = clockKeptOnGround = scopeEntered = scopeLeft = secondJumpRestarted = false;
         TRACE.clear();
         ARTIFACTS.clear();
         output = root().resolve(("run/" + ContentIdentity.researchPrefix() + "tests/scope-fall-jump-clock-") + UUID.randomUUID());
@@ -103,7 +104,7 @@ public final class ArenaScopeFallJumpClockClientTest {
                 return null;
             }
             if (stage == 4) {
-                if (ticks < HOLD_TICKS) return null;
+                if (owner.getClientSourceJumpFrames() < HOLD_FRAMES) return null;
                 jump(false);
                 next(5);
                 return null;
@@ -118,7 +119,7 @@ public final class ArenaScopeFallJumpClockClientTest {
                     throw new IllegalStateException("the jump left the platform: y " + platformY + " -> " + owner.getY());
                 if (ticks < 10) return null;
                 framesAtLanding = owner.getClientSourceJumpFrames();
-                if (framesAtLanding < 9 || framesAtLanding >= SourceJumpCurve.SOURCE_FRAME_COUNT)
+                if (framesAtLanding < HOLD_FRAMES || framesAtLanding >= SourceJumpCurve.SOURCE_FRAME_COUNT)
                     throw new IllegalStateException("the clock after the landing cannot be told from a restart: "
                             + framesAtLanding);
                 clockKeptOnGround = true;
@@ -158,28 +159,27 @@ public final class ArenaScopeFallJumpClockClientTest {
                     if (ticks > 80) throw new IllegalStateException("the scope never ended: " + owner.getSyncedAttackFsmState());
                     return null;
                 }
+                // The exit's air state is queued in the same update; its init keeps the clock.
+                if (!owner.isClientSourceJumpActive()) {
+                    if (ticks > 80) throw new IllegalStateException("the scope's exit never entered the air state");
+                    return null;
+                }
                 scopeLeft = true;
                 if (owner.getClientSourceJumpFrames() != framesAtLanding)
-                    throw new IllegalStateException("the fall and the scope moved the clock: "
+                    throw new IllegalStateException("the scope or its air entry moved the clock: "
                             + framesAtLanding + " -> " + owner.getClientSourceJumpFrames());
                 jump(true);
                 next(9);
                 return null;
             }
             if (stage == 9) {
-                // The start from Ground; its air entry keeps the clock under the scope's latch.
-                if (owner.onGround()) throw new IllegalStateException("the unit landed before the start could be judged");
-                if (!owner.isClientSourceJumpActive()) {
-                    if (ticks > 10) throw new IllegalStateException("Space started no jump from the fall");
+                if (owner.onGround()) throw new IllegalStateException("the unit landed before the second jump could be judged");
+                framesAfterSecondJump = owner.getClientSourceJumpFrames();
+                if (framesAfterSecondJump >= framesAtLanding) {
+                    if (ticks > 10) throw new IllegalStateException("Space started no second jump: clock " + framesAfterSecondJump);
                     return null;
                 }
-                framesAfterStart = owner.getClientSourceJumpFrames();
-                int expected = Math.min(SourceJumpCurve.SOURCE_FRAME_COUNT,
-                        framesAtLanding + SourceJumpCurve.SOURCE_STEPS_PER_MINECRAFT_TICK);
-                if (framesAfterStart < expected)
-                    throw new IllegalStateException("the start restarted the jump clock: " + framesAtLanding
-                            + " before the scope, " + framesAfterStart + " after the start");
-                clockResumed = true;
+                secondJumpRestarted = true;
                 jump(false);
                 next(10);
                 return null;
@@ -223,14 +223,14 @@ public final class ArenaScopeFallJumpClockClientTest {
             receipt.addProperty("sessionId", System.getenv("MINECRAFT_MOD_TEST_SESSION_ID"));
             receipt.addProperty("passed", failures == 0);
             receipt.addProperty("framesAtLanding", framesAtLanding);
-            receipt.addProperty("framesAfterStart", framesAfterStart);
+            receipt.addProperty("framesAfterSecondJump", framesAfterSecondJump);
             receipt.addProperty("clockKeptOnGround", clockKeptOnGround);
             receipt.addProperty("scopeEntered", scopeEntered);
             receipt.addProperty("scopeLeft", scopeLeft);
-            receipt.addProperty("clockResumed", clockResumed);
+            receipt.addProperty("secondJumpRestarted", secondJumpRestarted);
             receipt.add("trace", GSON.toJsonTree(TRACE));
             receipt.addProperty("scope", "physical slot/scope/Space/forward input on 10002: a scope begun and ended in a "
-                    + "fall from a fixture platform, then the start from Ground; not the guard start or the funnel, "
+                    + "fall from a fixture platform, then the second jump; not the guard start or the funnel, "
                     + "terrain 0x1500, or the 10-unit band where terrain contact outlasts the ground");
             var path = output.resolve("receipt.json");
             Files.writeString(path, GSON.toJson(receipt) + "\n");
@@ -239,8 +239,8 @@ public final class ArenaScopeFallJumpClockClientTest {
             artifact.addProperty("sha256", hash(Files.readAllBytes(path)));
             artifact.addProperty("kind", "scope-fall-jump-clock-trace");
             ARTIFACTS.add(artifact);
-            CapsuleArena.LOGGER.info("[Arena scope fall jump clock] passed={} framesAtLanding={} framesAfterStart={}",
-                    failures == 0, framesAtLanding, framesAfterStart);
+            CapsuleArena.LOGGER.info("[Arena scope fall jump clock] passed={} framesAtLanding={} framesAfterSecondJump={}",
+                    failures == 0, framesAtLanding, framesAfterSecondJump);
         } catch (Throwable e) {
             failures++;
             CapsuleArena.LOGGER.error("scope fall jump clock evidence failed", e);

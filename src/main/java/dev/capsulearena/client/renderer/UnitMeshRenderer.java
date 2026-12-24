@@ -990,8 +990,11 @@ public class UnitMeshRenderer extends EntityRenderer<UnitEntity> {
 
 
         // Resolve texture and scale
-        ResourceLocation textureLoc = def.getTextureLocation();
-        ArenaTextureManager.ensureRegistered(textureLoc);
+        // A unit that names no texture is coloured by its materials alone: a failed or absent
+        // CMaterial texture leaves the stage empty (0x1004DFE0, 0x1004DF90), never a placeholder.
+        ResourceLocation textureLoc = def.getTextureIds().length == 0
+                ? ArenaTextureManager.sourceUntexturedMaterialTexture() : def.getTextureLocation();
+        if (def.getTextureIds().length != 0) ArenaTextureManager.ensureRegistered(textureLoc);
         // Preserve the live model orientation scale, including BF5540 on R.
         // The active unit-grid initializer is not rewritten on a paired swap. Temporary
         // combat-item scaling is a separate, reversible presentation modifier.

@@ -37,6 +37,8 @@ public abstract class CameraMixin {
         if(showcase!=null){setPosition(showcase.position());setRotation(showcase.yaw(),showcase.pitch(),0);}
         var selection=dev.capsulearena.test.ArenaWeaponSelectionClientTest.cameraView();
         if(selection!=null){setPosition(selection.position());setRotation(selection.yaw(),selection.pitch(),0);}
+        var materials=dev.capsulearena.test.ArenaUnitMaterialsClientTest.cameraView();
+        if(materials!=null){setPosition(materials.position());setRotation(materials.yaw(),materials.pitch(),0);}
         var fang=dev.capsulearena.test.ArenaCreateFangClientTest.cameraView(partial);
         if(fang!=null){setPosition(fang.position());setRotation(fang.yaw(),fang.pitch(),0);}
         var cycle=dev.capsulearena.test.ArenaFangLifecycleClientTest.cameraView(partial);

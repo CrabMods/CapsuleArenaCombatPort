@@ -67,6 +67,8 @@ public final class SourceJumpActionRuntime {
     private float landingRate;
     // The model's raw action is the landing jump_03 this epoch started.
     private boolean rawLandingRetained;
+    // An Attack state's one-shot (the scope preparation) is on the model instead of a Jump action.
+    private boolean attackOneShotPlaying;
     // The jump key as the previous source update saw it (Start is admitted held),
     // and the release write this update's dispatch applied, if any.
     private boolean previousJumpHeld;
@@ -257,6 +259,8 @@ public final class SourceJumpActionRuntime {
      * update. A new epoch carries the new handle. */
     private void enterLanding(){
         if(rawStartRetained&&stagedReplacement==null){cursor.cancel();stagedReplacement=terminal();}
+        // jump_03 also replaces an Attack one-shot; 6D58A0 reads that receipt whatever its handle.
+        else if(attackOneShotPlaying&&stagedReplacement==null)stagedReplacement=terminal();
         rawStartRetained=false;
         epoch++;handle=dispatchHandle=epoch;
         model=landingProfile.model();animation=landingProfile.animation();
@@ -269,6 +273,9 @@ public final class SourceJumpActionRuntime {
     public Terminal advanceSourceUpdate(){
         beginSourceUpdate();return finishAfterAttack(false,true);
     }
+
+    /** Whether an Attack one-shot is on the model when this update's Jump dispatch runs. */
+    public void observeAttackOneShot(boolean playing){attackOneShotPlaying=playing;}
 
     /** BF27B0 appends OLD handle/status1 to model+310 during Attack. */
     public void replaceRawAction(String nextAnimation, boolean retainSame){

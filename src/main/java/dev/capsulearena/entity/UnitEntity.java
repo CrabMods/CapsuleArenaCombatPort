@@ -8196,7 +8196,9 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                     && groundPress == dev.capsulearena.movement.SourceJumpAttackGates.GroundPress.AIR_STATE) {
                 // BoostDash: Ground queues the air state directly, without Start or jump_01. Its
                 // init clears +B6/+B7 (+B5 is clear in Ground) and, unless Attack +AE0 is set, the clock.
-                if (!onGround) billableJumpEdge = false;
+                // 0x6D53F0 debits nothing here. The unit can have left the ground before the server
+                // reads the press, which would bill it as a second jump.
+                billableJumpEdge = false;
                 clientJumpGroundAirborne = false;
                 invalidateClientFreeJumpGravity("boost-dash-air-entry");
                 deferHeldEntryUpdate = true;
@@ -8212,9 +8214,12 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                 // Jump is in Ground: a start, without the second jump's gauge. The
                 // recovered free-START domain begins only on the ground. The server
                 // bills an airborne press as a second jump, so this one is not sent.
-                if (!onGround) billableJumpEdge = false;
                 clientJumpGroundAirborne = false;
                 clientFreeJumpGravityAdmitted=onGround&&clientFreeJumpContextEligible();
+                // Start is free as well (0x6D53F0): the edge goes out only with the GROUND_START frame.
+                if (!clientFreeJumpGravityAdmitted || diveHeld || (sourceTerrainFlags & 0x1500) != 0
+                        || getUnitDefinition().getType() == dev.capsulearena.data.UnitType.UNKNOWN)
+                    billableJumpEdge = false;
                 clientFreeJumpUnit=getUnitId();clientFreeJumpSequence=getCombatActionSequence();clientFreeJumpSlot=getWeaponSlot();
                 clientReleasedGravityDisposition=clientFreeJumpGravityAdmitted?"ordinary-START-B4-zero":"START-outside-free-context";
                 // The Start's air entry (0x6D68A0, +B5 clear) zeroes the clock unless Attack
@@ -8688,6 +8693,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         if (isClientMcaReleaseActive()) return 1;
         return switch (getSyncedAttackFsmState()) {
             case IDLE, WEAPON_CHANGE -> 1;
+            case SNIPING -> sourceScopeContactFlag();
             // 00694640 closes movement changes even when the weapon allows continued
             // running. 006B41A0 reopens them at the split-model message 3.
             case RANGE_ATTACK -> isSyncedSourceRangeMovementOpen() ? 1 : 0;
@@ -8698,11 +8704,15 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         };
     }
 
-    /** Attack +0xB38 from IdleInit, ordinary RangeInit and its observed message 3. */
+    /** SnipingInit 0x698B90 writes Attack +0xB38 = 1, or 0 when UnitSpec +0x131 is 1. */
+    private int sourceScopeContactFlag(){return getSourceTransformIndexRaw()==1?0:1;}
+
+    /** Attack +0xB38 from IdleInit, SnipingInit, ordinary RangeInit and its observed message 3. */
     private int sourceAttackB38(){
         if(attackFSM==null)return -1;
         return switch(attackFSM.getCurrentState()){
             case IDLE, WEAPON_CHANGE -> 1;
+            case SNIPING -> sourceScopeContactFlag();
             case RANGE_ATTACK -> attackFSM.sourceRangeMovementOpen()?1:0;
             case MELEE_ATTACK, SNIPER_ATTACK, GUARD_START, GUARDING, GUARD_REACT, GUARD_END,
                     SPECIAL_MELEE_ATTACK, SPECIAL_MELEE_COMBO, SPECIAL_RANGED_ATTACK, SPECIAL_RANGED_COMBO,
@@ -8768,13 +8778,13 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     /**
      * 0x68D2D0: Attack is in the special melee or ranged attack or combo (+0x98, +0xAC,
      * +0xC0, +0xD4) or the rush attack or combo (+0x1D8, +0x1EC). Known false for the
-     * port's Idle, ranged, melee and weapon-change states; unknown otherwise.
+     * port's Idle, ranged, melee, scope and weapon-change states; unknown otherwise.
      */
     @Nullable
     private Boolean sourceAttackComposite68d2d0(){
         if(attackFSM==null)return null;
         return switch(attackFSM.getCurrentState()){
-            case IDLE,RANGE_ATTACK,LOCK_ON,MELEE_TRACKING,MELEE_ATTACK,WEAPON_CHANGE->Boolean.FALSE;
+            case IDLE,RANGE_ATTACK,LOCK_ON,MELEE_TRACKING,MELEE_ATTACK,WEAPON_CHANGE,SNIPING->Boolean.FALSE;
             default->null;
         };
     }
@@ -8933,7 +8943,8 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
             if(level().isClientSide){
                 attackB38Flag = (attack == AttackState.IDLE || attack == AttackState.WEAPON_CHANGE
                         || (attack == AttackState.RANGE_ATTACK && !isAttackMovementLocked()))
-                        ? Boolean.TRUE : null;
+                        ? Boolean.TRUE
+                        : attack == AttackState.SNIPING ? (Boolean) (sourceScopeContactFlag() == 1) : null;
             }else{
                 int b38 = sourceAttackB38();
                 attackB38Flag = b38 == 1 ? Boolean.TRUE : (b38 == 0 ? Boolean.FALSE : null);
@@ -10998,10 +11009,17 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
             if(owner==UnitEntity.this&&!level().isClientSide&&sourceJumpAction.sourceUpdateOpen()){
                 var beforeJump=sourceJumpAction.snapshot();
                 boolean jumpHeld=isEffectiveNetworkSourceJumpInputHeld();
+                sourceJumpAction.observeAttackOneShot(sourceController.isSniperPreparing());
                 sourceJumpAction.finishAfterAttack(jumpHeld,sourceController.sourceJumpLoopAllowed(),
                         sourceJumpReleaseWrite(sourceJumpUpdateWritesOpen(sourceEffectiveMoveStateId())));
                 // State 1's dispatch ends the epoch (its record is cleared): it ran when it was pending.
                 jumpGrounded=beforeJump.pending()==dev.capsulearena.movement.SourceJumpActionRuntime.GROUND;
+                // jump_03 (0x6D6AC0) and Ground's wait_01 (0x6D5900) take the scope preparation's slot.
+                boolean landingInit=beforeJump.current()!=dev.capsulearena.movement.SourceJumpActionRuntime.LANDING
+                        &&sourceJumpAction.lastExecutedState()==dev.capsulearena.movement.SourceJumpActionRuntime.LANDING;
+                if(landingInit||jumpGrounded&&!sourceJumpWriterMoveState(sourceEffectiveMoveStateId())
+                        &&Boolean.FALSE.equals(sourceAttackComposite68d2d0()))
+                    sourceController.sniperPreparationReplaced();
                 representSourceJumpWrites(beforeJump,jumpGrounded?dev.capsulearena.movement.SourceJumpActionRuntime.GROUND
                         :sourceJumpAction.lastExecutedState(),sourceJumpAction.lastReleaseWrite());
                 var sample=dev.capsulearena.movement.SourceJumpAuthoritySnapshot.fromRuntime(
@@ -11892,6 +11910,11 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
             if(level().isClientSide || owner!=UnitEntity.this)return;
             if(practiceBotController!=null)
                 practiceBotController.onAiActionTransition(UnitEntity.this,previous,next);
+            // The scope's one-shots replace a Jump action (0xBF27B0). A landing requested in this
+            // update has not started yet; its init replaces the scope's action instead.
+            if((next==AttackState.SNIPING||next==AttackState.SNIPER_ATTACK)&&sourceJumpAction.sourceUpdateOpen()
+                    &&sourceJumpAction.snapshot().pending()!=dev.capsulearena.movement.SourceJumpActionRuntime.LANDING)
+                sourceJumpAction.replaceRawAction(next.name(),false);
             if(sourceRetainedRangeClock!=null){
                 // GUARD_REACT is the port's own state, so its re-entry to GUARDING has no native init.
                 if(next==AttackState.GUARD_START||next==AttackState.GUARD_END
@@ -14155,7 +14178,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         Vec3 forward=new Vec3(rayDirection.x(),rayDirection.y(),rayDirection.z()).normalize();
         if(forward.lengthSqr()<1e-12)return; // No invented direction for a singular original ray.
         Vec3 muzzle=sourceMuzzleOrigin(slot);
-        var pick=traceCombatRay(slot,camera,forward,sourceScriptDispatchFar,muzzle,true);
+        var pick=traceVolumeBeamAim(slot,camera,forward,sourceScriptDispatchFar,muzzle);
         var selected=dev.capsulearena.combat.SourceRangedMultiRuntime.cameraPoint(sourceAimVector(muzzle),
                 sourceAimVector(pick.endpoint()),sourceAimVector(camera),sourceAimVector(forward),sourceScriptDispatchFar);
         Vec3 direction=new Vec3(selected.x(),selected.y(),selected.z()).subtract(muzzle).normalize();
@@ -14185,7 +14208,7 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
         Vec3 direction = null;
         if (!hasBotOverride && cameraAimPosition != null && cameraAimPassengerId == passengerId
                 && tickCount - cameraAimTick <= dev.capsulearena.combat.SourceRangedAimRuntime.SNAPSHOT_MAX_AGE_TICKS) {
-            var pick = traceCombatRay(slot, cameraAimPosition, cameraAimDirection, cameraAimFar, muzzle, true);
+            var pick = traceVolumeBeamAim(slot, cameraAimPosition, cameraAimDirection, cameraAimFar, muzzle);
             var selected = dev.capsulearena.combat.SourceRangedMultiRuntime.cameraPoint(
                     sourceAimVector(muzzle), sourceAimVector(pick.endpoint()),
                     sourceAimVector(cameraAimPosition), sourceAimVector(cameraAimDirection), cameraAimFar);
@@ -14530,6 +14553,18 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
     }
     private CombatRay traceCombatRay(WeaponSlot slot,Vec3 start,Vec3 look,float range,
             @Nullable Vec3 cameraSelectionMuzzle,boolean sourceUnitSphere) {
+        return traceCombatRay(slot,start,look,range,cameraSelectionMuzzle,sourceUnitSphere,false);
+    }
+
+    /** 0x6AD680 selects its aim point on the same unit shapes (+0xD8, +0xE0) that its volume then
+     * tests. {@link #sourceVolumeTargets} tests a unit's scene sphere alone, so a point on the wider
+     * Minecraft box would turn the beam past the sphere of the unit under the reticle. */
+    private CombatRay traceVolumeBeamAim(WeaponSlot slot,Vec3 camera,Vec3 forward,float far,Vec3 muzzle) {
+        return traceCombatRay(slot,camera,forward,far,muzzle,true,true);
+    }
+
+    private CombatRay traceCombatRay(WeaponSlot slot,Vec3 start,Vec3 look,float range,
+            @Nullable Vec3 cameraSelectionMuzzle,boolean sourceUnitSphere,boolean sphereReplacesBox) {
         Vec3 end = start.add(look.scale(range));
         long terrainTimingStart = clientCombatTestsEnabled() ? System.nanoTime() : 0;
         int chunksBefore = terrainTimingStart != 0 && level() instanceof net.minecraft.server.level.ServerLevel server
@@ -14594,10 +14629,11 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                 double sphereDistance = sphere == null ? Double.NaN : dev.capsulearena.combat.SourceRangedAimRuntime.sphereHitDistance(
                         sourceAimVector(start), sourceAimVector(look), sourceAimVector(sphere.center()), sphere.radiusBlocks());
                 boolean validSphere = Double.isFinite(sphereDistance) && sphereDistance >= 0 && sphereDistance < range;
-                Optional<Vec3> boxHit = clipRangedTargetBox(targetBox, start, end);
+                Optional<Vec3> boxHit = sphereReplacesBox && sphere != null
+                        ? Optional.empty() : clipRangedTargetBox(targetBox, start, end);
                 double boxDistance = boxHit.map(p -> p.distanceTo(start)).orElse(Double.NaN);
                 boolean validBox = Double.isFinite(boxDistance);
-                boolean insideUnion = targetBox.contains(start)
+                boolean insideUnion = (!(sphereReplacesBox && sphere != null) && targetBox.contains(start))
                         || (sphere != null && start.distanceToSqr(sphere.center()) <= (double) sphere.radiusBlocks() * sphere.radiusBlocks());
                 if (validSphere && (!validBox || (insideUnion ? sphereDistance >= boxDistance : sphereDistance <= boxDistance))) {
                     hit = Optional.of(start.add(look.scale(sphereDistance)));

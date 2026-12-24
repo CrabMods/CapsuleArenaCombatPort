@@ -95,11 +95,23 @@ public final class SourceAssetNamespace {
         return "animations/" + animationKey(modelKey, nativeFilename) + ".ani";
     }
 
+    /** A texture leaf that is also a resource name. Native SetTexture (zoa_graphics 0x1004DFE0)
+     * opens the literal file, so a leaf keeps an inner extension: "body.dds.txr" is "body.dds". */
+    public static boolean isTextureLeaf(String leaf) {
+        if (leaf == null || leaf.isEmpty() || leaf.charAt(0) == '.') return false;
+        for (int i = 0; i < leaf.length(); i++) {
+            char c = leaf.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
+        }
+        return true;
+    }
+
     /** A material's TXRS leaf name: a numeric id or a named texture ("skin7"). Named
      * leaves fold to lower case like ANRS names; numeric ids are unchanged. */
     public static String textureKey(String modelKey, String literalTextureId) {
         if (literalTextureId == null) return null;
-        if (!literalTextureId.matches("[A-Za-z0-9_-]+"))
+        if (!isTextureLeaf(literalTextureId))
             throw new IllegalArgumentException("literal material texture name required");
         String key = literalTextureId.toLowerCase(Locale.ROOT);
         return historicalModel(modelKey) ? prefix() + key : key;
@@ -138,7 +150,7 @@ public final class SourceAssetNamespace {
      * literal 32-byte name to CParticleEmitterCommon::SetTexture, numeric or named. */
     public static String effectTextureKey(String effectResourcePath, String literalTextureId) {
         if (literalTextureId == null) return null;
-        if (!literalTextureId.matches("[A-Za-z0-9_-]+"))
+        if (!isTextureLeaf(literalTextureId))
             throw new IllegalArgumentException("literal effect texture name required");
         String key = literalTextureId.toLowerCase(Locale.ROOT);
         return historicalEffect(effectResourcePath) ? prefix() + key : key;

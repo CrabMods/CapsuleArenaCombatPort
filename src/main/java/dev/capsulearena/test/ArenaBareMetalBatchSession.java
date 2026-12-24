@@ -628,6 +628,8 @@ public final class ArenaBareMetalBatchSession {
         if(scenario.equals(ArenaSoundLoadTransactionClientTest.SCENARIO))ArenaSoundLoadTransactionClientTest.resetForBatch();
         if(ArenaHitWordMapClientTest.handles(scenario))ArenaHitWordMapClientTest.resetForScenario(scenario);
         if(scenario.equals(ArenaWeaponSelectionClientTest.SCENARIO))ArenaWeaponSelectionClientTest.resetForBatch();
+        if(scenario.equals(ArenaUnitMaterialsClientTest.SCENARIO))ArenaUnitMaterialsClientTest.resetForBatch();
+        if(scenario.equals(ArenaScopeLandingClientTest.SCENARIO))ArenaScopeLandingClientTest.resetForBatch();
         if(scenario.equals(ArenaUnit11063VisibilityClientTest.SCENARIO))ArenaUnit11063VisibilityClientTest.resetForBatch();
         if(scenario.equals(ArenaCreateFangClientTest.SCENARIO))ArenaCreateFangClientTest.resetForBatch();
         if(scenario.equals(ArenaRangedMultiClientTest.SCENARIO))ArenaRangedMultiClientTest.resetForBatch();
@@ -834,6 +836,8 @@ public final class ArenaBareMetalBatchSession {
             case ArenaSoundLoadTransactionClientTest.SCENARIO -> ArenaSoundLoadTransactionClientTest.tick();
             case ArenaHitWordMapClientTest.SCENARIO,ArenaHitWordMapClientTest.RUSH_SCENARIO,ArenaHitWordMapClientTest.RANGED_SCENARIO -> ArenaHitWordMapClientTest.tick();
             case ArenaWeaponSelectionClientTest.SCENARIO -> ArenaWeaponSelectionClientTest.tick();
+            case ArenaUnitMaterialsClientTest.SCENARIO -> ArenaUnitMaterialsClientTest.tick();
+            case ArenaScopeLandingClientTest.SCENARIO -> ArenaScopeLandingClientTest.tick();
             case ArenaUnit11063VisibilityClientTest.SCENARIO -> ArenaUnit11063VisibilityClientTest.tick();
             case ArenaCreateFangClientTest.SCENARIO -> ArenaCreateFangClientTest.tick();
             case ArenaRangedMultiClientTest.SCENARIO -> ArenaRangedMultiClientTest.tick();
@@ -1026,6 +1030,8 @@ public final class ArenaBareMetalBatchSession {
         if(result.scenario().equals(ArenaSoundLoadTransactionClientTest.SCENARIO))ArenaSoundLoadTransactionClientTest.artifacts().forEach(artifacts::add);
         if(ArenaHitWordMapClientTest.handles(result.scenario()))ArenaHitWordMapClientTest.artifacts(result.scenario()).forEach(artifacts::add);
         if(result.scenario().equals(ArenaWeaponSelectionClientTest.SCENARIO))ArenaWeaponSelectionClientTest.artifacts().forEach(artifacts::add);
+        if(result.scenario().equals(ArenaUnitMaterialsClientTest.SCENARIO))ArenaUnitMaterialsClientTest.artifacts().forEach(artifacts::add);
+        if(result.scenario().equals(ArenaScopeLandingClientTest.SCENARIO))ArenaScopeLandingClientTest.artifacts().forEach(artifacts::add);
         if(result.scenario().equals(ArenaUnit11063VisibilityClientTest.SCENARIO))ArenaUnit11063VisibilityClientTest.artifacts().forEach(artifacts::add);
         if(result.scenario().equals(ArenaCreateFangClientTest.SCENARIO))ArenaCreateFangClientTest.artifacts().forEach(artifacts::add);
         if(result.scenario().equals(ArenaRangedMultiClientTest.SCENARIO))ArenaRangedMultiClientTest.artifacts().forEach(artifacts::add);

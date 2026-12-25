@@ -27441,6 +27441,7 @@ public final class ArenaCombatGameTests {
             var victim=spawn(helper,new BlockPos(x,20,z+(close?3:10)),UnitRegistry.effectiveDefaultUnitId());
             victim.setNoAi(true);victim.setNoGravity(true);
             victim.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);victim.setHealth(1000);
+            forceProjectileArena(helper,g,24);
             attackers.add(g);defenders.add(victim);
             holds.add(victim.position());origins.add(g.position());labels.add(id+"/"+slot+" "+w.getDeliveryKind());
             g.setWeaponSlot(slot);g.setYRot(0);g.setXRot(0);
@@ -27506,6 +27507,7 @@ public final class ArenaCombatGameTests {
             target.setNoAi(true);target.setNoGravity(true);
             target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);target.setHealth(1000);
             actorsFace(actor,target);
+            forceProjectileArena(helper,actor,24);
             users.add(actor);targets.add(target);anchors.add(target.position());
         }
         helper.onEachTick(()->{

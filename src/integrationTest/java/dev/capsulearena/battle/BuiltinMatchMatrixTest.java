@@ -29,7 +29,9 @@ class BuiltinMatchMatrixTest {
                 }
             }
         }
-        assertEquals(Set.of(90001,90002,90003,90004),data.keySet());
+        assertEquals(20,data.size());
+        var founders=Set.of(90001,90002,90003,90004);
+        assertTrue(data.keySet().containsAll(founders));
     for(int mode:new int[]{1,11}){
      int passed=0;
      for(int first:data.keySet()) for(int second:data.keySet()){
@@ -51,11 +53,11 @@ class BuiltinMatchMatrixTest {
        ok(room.results(auth));ok(room.replay(host,room.revision()));ok(room.phase()==SourceRoomRoster.Phase.LOBBY);
        round.close();room.close();passed++;
      }
-     assertEquals(16,passed);
+     assertEquals(data.size()*data.size(),passed);
     }
     for(int mode:new int[]{1,11}){
      int passed=0;
-     for(int first:data.keySet()) for(int second:data.keySet()) for(int third:data.keySet()) for(int fourth:data.keySet()){ if(new HashSet<>(List.of(first,second,third,fourth)).size()!=4)continue; UUID ally=UUID.randomUUID(),rival=UUID.randomUUID();
+     for(int first:founders) for(int second:founders) for(int third:founders) for(int fourth:founders){ if(new HashSet<>(List.of(first,second,third,fourth)).size()!=4)continue; UUID ally=UUID.randomUUID(),rival=UUID.randomUUID();
        UUID host=UUID.randomUUID(),other=UUID.randomUUID(),auth=UUID.randomUUID();
        var room=new SourceRoomRoster(UUID.randomUUID(),host,mode,180,90001,1);
        ok(room.select(host,first,room.revision()));

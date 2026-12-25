@@ -35,7 +35,9 @@ public final class ArenaWeaponSelectionClientTest {
                 &&SCENARIO.equals(System.getProperty(ArenaScenarioTests.SCENARIOS_PROP,""));
     }
     /** Independent front camera for inspection; no input/focus/window interaction. */
+    public static java.util.function.Supplier<dev.capsulearena.client.camera.ArenaCameraController.View> inspection;
     public static dev.capsulearena.client.camera.ArenaCameraController.View cameraView(){
+        if(inspection!=null){var view=inspection.get();if(view!=null)return view;}
         var mc=Minecraft.getInstance();
         if(!(mc.player!=null&&mc.player.getVehicle() instanceof UnitEntity g&&observes(g)))return null;
         Vec3 focus=g.getBoundingBox().getCenter(),position=focus.add(0,.6,6);

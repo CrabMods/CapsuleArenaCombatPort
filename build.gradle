@@ -514,7 +514,15 @@ tasks.named('jar', Jar).configure {
     from(files('LICENSE', 'NOTICE', 'TEMPLATE_LICENSE.txt')) { into 'META-INF' }
     dependsOn(generateBuiltinPackIndex)
     from(layout.buildDirectory.dir('generated/builtin-packs-index'))
-    from(builtinPacksDir) { into 'META-INF/capsulearena/builtin-packs' }
+    // Forms of one character share their large pictures. Store each distinct file once, by hash.
+    from(builtinPacksDir) {
+        includeEmptyDirs = false
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        eachFile { details ->
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(details.file.bytes).encodeHex().toString()
+            details.path = 'META-INF/capsulearena/builtin-blobs/' + hash
+        }
+    }
 }
 
 // Compile cross-mod fixtures separately. Production jar never sees add-on classes.

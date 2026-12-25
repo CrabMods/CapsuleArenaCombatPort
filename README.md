@@ -6,7 +6,7 @@
 
 ## Choose your mods / 选择模组
 
-The framework keeps its mod ID and four built-in mechs. Add only the parts you want. Install the same set and versions on the server and on every client. The add-ons need framework 0.1.66 or newer.
+The framework keeps its mod ID and eleven built-in mechs with 20 forms. Add only the parts you want. Install the same set and versions on the server and on every client. The add-ons need framework 0.1.66 or newer.
 
 | Mod | Adds |
 | --- | --- |
@@ -15,7 +15,7 @@ The framework keeps its mod ID and four built-in mechs. Add only the parts you w
 | [Capsule Arena AI](https://github.com/CrabMods/CapsuleArenaAI) | World practice through `/capsuleai start 90001 90002 medium` and `/capsuleai stop`, and AI practice rooms when Capsule Arena is installed |
 | [Capsule Arena Maps](https://github.com/CrabMods/CapsuleArenaMaps) | Seven maps, two of them co-op missions, and a mission data-pack format. Needs Capsule Arena |
 
-只装框架即可放置并驾驶四台内置机体，其余模组按需添加。Capsule Arena 提供按 B 打开的对战房间，Capsule Arena AI 提供 AI 对练，Capsule Arena Maps 提供地图和合作任务并依赖 Capsule Arena。服务器和所有客户端要安装相同的组合和版本，扩展模组需要框架 0.1.66 或更新版本。G 键机库暂不可用。
+只装框架即可放置并驾驶十一台内置机体（共 20 个形态），其余模组按需添加。Capsule Arena 提供按 B 打开的对战房间，Capsule Arena AI 提供 AI 对练，Capsule Arena Maps 提供地图和合作任务并依赖 Capsule Arena。服务器和所有客户端要安装相同的组合和版本，扩展模组需要框架 0.1.66 或更新版本。G 键机库暂不可用。
 
 For third-party gameplay see [adding a mode / 第三方玩法接入](docs/framework/ADDING_A_MODE.md). Each add-on builds on its own from the released framework JAR. To check them together, keep the checkouts in sibling directories named `CapsuleArenaCombatPort`, `CapsuleArena` and `CapsuleArenaAI`, and build from this root on Java 21.
 
@@ -28,10 +28,10 @@ The first task builds the framework alone. The second builds all three archives,
 
 ## Install / 安装
 
-Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.69) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
+Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.70) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
 In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar shortcut are inactive in this version.
 
-公开版内置四台自制机体，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
+公开版内置十一台自制机体，共 20 个形态，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
 
 ## Gameplay showcase
 
@@ -45,9 +45,9 @@ The trailer shows scripted gameplay with shaders and AI pilots. Big Blue, Reset 
 
 [Support SD Craft on Patreon](https://www.patreon.com/CrabMods_Team) · [在 Patreon 支持 SD Craft](https://www.patreon.com/CrabMods_Team)
 
-Your support helps us test updates and build original mechs. The framework and all four built-in mechs are free.
+Your support helps us test updates and build original mechs. The framework and all eleven built-in mechs are free.
 
-赞助完全自愿，用于版本测试和原创机体制作。战斗框架和四台内置机体均可免费使用。
+赞助完全自愿，用于版本测试和原创机体制作。战斗框架和十一台内置机体均可免费使用。
 
 ## Development
 
@@ -64,12 +64,11 @@ If rounded unit surfaces show triangular patches in Iris, use the optional
 
 ## Install content
 
-With no external packs configured, the framework JAR loads its 4 bundled
-built-in default units (`90001`–`90004`) out of the box. When external packs are
+With no external packs configured, the framework JAR loads its eleven bundled
+built-in mechs with 20 forms out of the box ([list](docs/framework/BUILT_IN_MECHS.md)). When external packs are
 installed, those built-in default units automatically coexist (merging with
-custom standalone packs, adapting missing `90001`–`90004` entries into an
-external content identity root when absent, or yielding cleanly when the
-installed collection already provides `90001`–`90004`).
+custom standalone packs, adapting missing mechs into an external content identity root). If an installed
+collection provides any form of a built-in mech, that whole mech comes from the collection.
 
 Each entry in `capsulearena/content-roots.txt` points to a collection
 directory with its `content-identity.json` and immediate child packs
@@ -92,7 +91,7 @@ and [AI guide](docs/framework/AI.md). For local SDGO media conversion, see [SDGO
 
 ## Versions
 
-See [v0.1.69 release notes](docs/releases/v0.1.69.md) for recent changes and the
+See [v0.1.70 release notes](docs/releases/v0.1.70.md) for recent changes and the
 [v0.1.4 release guide](docs/releases/v0.1.4.md) for supported platforms, the
 matching exporter, and installation steps.
 

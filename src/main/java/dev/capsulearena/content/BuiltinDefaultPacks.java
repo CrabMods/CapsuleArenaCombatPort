@@ -18,6 +18,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -30,18 +31,18 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Provides the repository's four built-in AI-Girl units ({@code 90001..90004} and their
- * non-catalog funnel actors {@code 90005..90007}) alongside standalone base engine packs when
- * Capsule Arena runs without full external content packs.
+ * Provides the repository's built-in characters, their other forms and their projectile and helper
+ * models alongside standalone base engine packs when Capsule Arena runs without full external
+ * content packs. {@code builtin-groups.json} lists which packs belong to which character.
  *
  * <ul>
  *   <li>Standalone (zero user packs): materializes the bundled {@code builtin-packs} collection so
- *       only the 4 built-in units exist out of the box.</li>
+ *       only the built-in units exist out of the box.</li>
  *   <li>Custom packs without {@code content-identity.json}: materializes standalone base packs plus
  *       non-colliding built-in units ahead of the custom packs.</li>
- *   <li>External packs with {@code content-identity.json}: if {@code 90001..90004} are already
- *       declared, adds nothing; otherwise adapts the missing AI-Girl/funnel packs and any absent
- *       table skeletons into the external pack identity's namespace and content root.</li>
+ *   <li>External packs with {@code content-identity.json}: a character any of whose forms is
+ *       already declared is left to those packs; the missing characters and any absent table
+ *       skeletons are adapted into the external pack identity's namespace and content root.</li>
  * </ul>
  */
 public final class BuiltinDefaultPacks {
@@ -50,24 +51,24 @@ public final class BuiltinDefaultPacks {
     public static final String CACHE_DIR_PROPERTY = "capsulearena.builtin.cacheDir";
 
     static final String INDEX_RESOURCE = "/META-INF/capsulearena/builtin-packs-index.json";
-    static final String PACKS_RESOURCE_PREFIX = "/META-INF/capsulearena/builtin-packs/";
+    /** Each distinct file once, named by its SHA-256. The index maps pack paths to these names. */
+    static final String BLOBS_RESOURCE_PREFIX = "/META-INF/capsulearena/builtin-blobs/";
+    static final String GROUPS_FILE = "builtin-groups.json";
 
     private static final String BUILTIN_NAMESPACE = "capsulecontent";
     private static final String BUILTIN_ROOT = "arena";
-    private static final Set<String> CORE_UNIT_IDS = Set.of("90001", "90002", "90003", "90004");
     private static final String BASE_TABLES_PACK = "00-builtin-base-tables";
     private static final String BASE_RESOURCES_PACK = "00-builtin-base-resources";
     private static final String FALLBACK_0435_STEM = "fallback_0435";
     private static final String FALLBACK_90009_STEM = "fallback_90009";
-    private static final List<UnitGroup> UNIT_GROUPS = List.of(
-            new UnitGroup("90001", List.of("fish", "fish_funnel")),
-            new UnitGroup("90002", List.of("reset_dragon", "reset_dragon_funnel")),
-            new UnitGroup("90003", List.of("corona", "corona_funnel")),
-            new UnitGroup("90004", List.of("kurohane"))
-    );
     private static final Gson PRETTY_GSON = new GsonBuilder().serializeNulls().disableHtmlEscaping().setPrettyPrinting().create();
 
-    private record UnitGroup(String catalogUnitId, List<String> packStems) {}
+    /** One character: every form's unit id and the packs that make up the character. */
+    record UnitGroup(List<String> unitIds, List<String> packStems) {
+        boolean declaredIn(Set<String> declaredUnitIds) {
+            return unitIds.stream().anyMatch(declaredUnitIds::contains);
+        }
+    }
 
     public record Resolution(List<Path> extraRoots, boolean prependExtraRoots, Path identityFile) {
         static final Resolution NONE = new Resolution(List.of(), false, null);
@@ -77,6 +78,38 @@ public final class BuiltinDefaultPacks {
         String digest();
         Map<String, String> files();
         byte[] read(String relativePath) throws IOException;
+
+        default List<UnitGroup> groups() {
+            try {
+                return parseGroups(read(GROUPS_FILE));
+            } catch (IOException error) {
+                throw new IllegalStateException("unreadable built-in character list", error);
+            }
+        }
+    }
+
+    static List<UnitGroup> parseGroups(byte[] json) {
+        JsonObject root = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
+        if (root.get("version").getAsInt() != 1) throw new IllegalStateException("unsupported built-in character list");
+        List<UnitGroup> groups = new ArrayList<>();
+        Set<String> units = new HashSet<>();
+        Set<String> packs = new HashSet<>();
+        for (JsonElement element : root.getAsJsonArray("groups")) {
+            JsonObject group = element.getAsJsonObject();
+            List<String> unitIds = strings(group.getAsJsonArray("units"));
+            List<String> stems = strings(group.getAsJsonArray("packs"));
+            if (unitIds.isEmpty() || stems.isEmpty() || !unitIds.stream().allMatch(units::add)
+                    || !stems.stream().allMatch(packs::add))
+                throw new IllegalStateException("built-in character list repeats or lacks an entry: " + group);
+            groups.add(new UnitGroup(unitIds, stems));
+        }
+        return List.copyOf(groups);
+    }
+
+    private static List<String> strings(JsonArray array) {
+        List<String> values = new ArrayList<>();
+        array.forEach(value -> values.add(value.getAsString()));
+        return List.copyOf(values);
     }
 
     private static volatile Resolution cached;
@@ -150,7 +183,7 @@ public final class BuiltinDefaultPacks {
         }
 
         // External packs (or legacy content mod/folder) with an existing content identity.
-        if (inventory.declaredUnitIds.containsAll(CORE_UNIT_IDS)) {
+        if (source.groups().stream().allMatch(group -> group.declaredIn(inventory.declaredUnitIds))) {
             return Resolution.NONE;
         }
         IdentityValues targetIdentity = inventory.identity != null ? inventory.identity : readLegacyIdentity();
@@ -311,8 +344,9 @@ public final class BuiltinDefaultPacks {
     private static void materializeRawCollection(BuiltinSource source, Path target, String markerValue) throws IOException {
         if (isReady(target, markerValue)) return;
         Path staging = prepareStaging(target);
+        Map<String, Path> written = new HashMap<>();
         for (String rel : source.files().keySet()) {
-            writeBytes(staging.resolve(rel), source.read(rel));
+            writeShared(source, rel, staging.resolve(rel), written);
         }
         commitStaging(staging, target, markerValue);
     }
@@ -323,6 +357,7 @@ public final class BuiltinDefaultPacks {
         Path staging = prepareStaging(target);
         writeBytes(staging.resolve(ContentIdentity.FILE), source.read(ContentIdentity.FILE));
 
+        Map<String, Path> written = new HashMap<>();
         List<String> selectedFolders = new ArrayList<>();
         selectedFolders.add(BASE_RESOURCES_PACK);
         selectedFolders.add(BASE_TABLES_PACK);
@@ -330,8 +365,8 @@ public final class BuiltinDefaultPacks {
         selectedFolders.add(FALLBACK_0435_STEM + "-resources");
         selectedFolders.add(FALLBACK_90009_STEM + "-media");
         selectedFolders.add(FALLBACK_90009_STEM + "-resources");
-        for (UnitGroup group : UNIT_GROUPS) {
-            if (inv.declaredUnitIds.contains(group.catalogUnitId())) continue;
+        for (UnitGroup group : source.groups()) {
+            if (group.declaredIn(inv.declaredUnitIds)) continue;
             for (String stem : group.packStems()) {
                 selectedFolders.add(stem + "-media");
                 selectedFolders.add(stem + "-resources");
@@ -343,11 +378,15 @@ public final class BuiltinDefaultPacks {
             for (String rel : source.files().keySet()) {
                 if (!rel.startsWith(prefix)) continue;
                 String inner = rel.substring(prefix.length());
-                byte[] bytes = source.read(rel);
-                if (folder.equals(BASE_TABLES_PACK) && inner.equals("tables/base.ctable.json") && !inv.existingPos0Tables.isEmpty()) {
-                    bytes = filterOutPos0Tables(bytes, inv.existingPos0Tables);
+                Path dest = staging.resolve(outFolder).resolve(inner);
+                if (folder.equals(BASE_TABLES_PACK) && !inv.existingPos0Tables.isEmpty()) {
+                    // This pack's manifest is rewritten below, so none of its files may share storage.
+                    byte[] bytes = source.read(rel);
+                    if (inner.equals("tables/base.ctable.json")) bytes = filterOutPos0Tables(bytes, inv.existingPos0Tables);
+                    writeBytes(dest, bytes);
+                } else {
+                    writeShared(source, rel, dest, written);
                 }
-                writeBytes(staging.resolve(outFolder).resolve(inner), bytes);
             }
             if (folder.equals(BASE_TABLES_PACK) && !inv.existingPos0Tables.isEmpty()) {
                 recomputePackManifest(staging.resolve(outFolder));
@@ -365,8 +404,8 @@ public final class BuiltinDefaultPacks {
         boolean sameIdentity = BUILTIN_NAMESPACE.equals(id.namespace()) && BUILTIN_ROOT.equals(id.root());
         Set<String> neededTables = new LinkedHashSet<>();
 
-        for (UnitGroup group : UNIT_GROUPS) {
-            if (inv.declaredUnitIds.contains(group.catalogUnitId())) continue;
+        for (UnitGroup group : source.groups()) {
+            if (group.declaredIn(inv.declaredUnitIds)) continue;
             for (String stem : group.packStems()) {
                 for (String suffix : List.of("-media", "-resources")) {
                     String folder = stem + suffix;
@@ -542,7 +581,7 @@ public final class BuiltinDefaultPacks {
                     @Override public String digest() { return digest; }
                     @Override public Map<String, String> files() { return files; }
                     @Override public byte[] read(String relativePath) throws IOException {
-                        try (InputStream in = BuiltinDefaultPacks.class.getResourceAsStream(PACKS_RESOURCE_PREFIX + relativePath)) {
+                        try (InputStream in = BuiltinDefaultPacks.class.getResourceAsStream(BLOBS_RESOURCE_PREFIX + files.get(relativePath))) {
                             if (in == null) throw new IOException("missing builtin resource: " + relativePath);
                             return in.readAllBytes();
                         }
@@ -631,6 +670,25 @@ public final class BuiltinDefaultPacks {
         Files.writeString(staging.resolve(".ready"), markerValue + "\n", StandardCharsets.UTF_8);
         if (Files.exists(target)) deleteRecursively(target);
         Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
+        dropOutdatedCaches(target);
+    }
+
+    /** Earlier versions' copies and copies made for a different pack selection are never read again. */
+    private static void dropOutdatedCaches(Path target) {
+        Path version = target.getParent();
+        dropSiblings(target, "standalone|(custom|adapted)-.+");
+        dropSiblings(version, "[0-9a-f]{16}");
+    }
+
+    private static void dropSiblings(Path kept, String names) {
+        try (var stream = Files.list(kept.getParent())) {
+            for (Path other : stream.filter(Files::isDirectory).toList()) {
+                String name = other.getFileName().toString();
+                if (!other.equals(kept) && name.matches(names) && !name.contains(".staging-")) deleteRecursively(other);
+            }
+        } catch (IOException inUse) {
+            // Another running copy still holds them. The next change tries again.
+        }
     }
 
     private static void deleteRecursively(Path dir) throws IOException {
@@ -639,6 +697,21 @@ public final class BuiltinDefaultPacks {
                 Files.deleteIfExists(p);
             }
         }
+    }
+
+    /** Forms of one character repeat large pictures. Store each distinct file once where the disk allows it. */
+    private static void writeShared(BuiltinSource source, String rel, Path dest, Map<String, Path> written) throws IOException {
+        Path first = written.putIfAbsent(source.files().get(rel), dest);
+        if (first != null) {
+            try {
+                Files.createDirectories(dest.getParent());
+                Files.createLink(dest, first);
+                return;
+            } catch (IOException | UnsupportedOperationException unsupported) {
+                Files.deleteIfExists(dest);
+            }
+        }
+        writeBytes(dest, source.read(rel));
     }
 
     private static void writeBytes(Path dest, byte[] bytes) throws IOException {

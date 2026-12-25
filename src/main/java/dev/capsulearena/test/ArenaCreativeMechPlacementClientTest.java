@@ -168,6 +168,7 @@ public final class ArenaCreativeMechPlacementClientTest {
                             .getDefaultInstance().getHoverName().getString());
                     var items=screen.getMenu().items;
                     if(stage==2){
+                        checkCatalogIcons(mc);
                         var ids=new TreeSet<String>();for(var stack:items)if(stack.getItem() instanceof MechSpawnItem item)require(ids.add(item.unitId()),"duplicate creative result "+item.unitId());
                         var alternates = SourceFormDeployment.alternateOrigins();
                         var initialIds = new TreeSet<>(ModItems.PACKAGED_MECH_ITEMS.keySet());
@@ -384,4 +385,24 @@ public final class ArenaCreativeMechPlacementClientTest {
         row.addProperty("sha256",HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path))));ARTIFACTS.add(row);}
     private static void require(boolean value,String message){if(!value)throw new IllegalStateException(message);}
     private static void finite(JsonObject row,String key,float value){if(Float.isFinite(value))row.addProperty(key,value);else row.addProperty(key,Float.toString(value));}
+    private static void checkCatalogIcons(Minecraft mc) {
+        var errors = new ArrayList<String>();
+        var rand = net.minecraft.util.RandomSource.create(1);
+        for (var entry : ModItems.PACKAGED_MECH_ITEMS.entrySet()) {
+            var stack = entry.getValue().get().getDefaultInstance();
+            var model = mc.getItemRenderer().getModel(stack, mc.level, mc.player, 0);
+            String expected = "capsulearena:catalog/mech_" + entry.getKey();
+            var quads = model.getQuads(null, null, rand);
+            if (model == mc.getModelManager().getMissingModel() || quads.size() != 2
+                    || !expected.equals(model.getParticleIcon().contents().name().toString())
+                    || quads.stream().anyMatch(q -> q.isTinted()
+                    || !expected.equals(q.getSprite().contents().name().toString()))) {
+                errors.add(entry.getKey() + "=" + model.getParticleIcon().contents().name());
+            }
+        }
+        int total = ModItems.PACKAGED_MECH_ITEMS.size();
+        CapsuleArena.LOGGER.info("[roster-icons] items={} errors={} examples={}", total, errors.size(),
+                errors.stream().limit(8).toList());
+        require(total > 0 && errors.isEmpty(), "catalog icons " + errors.size() + " of " + total);
+    }
 }

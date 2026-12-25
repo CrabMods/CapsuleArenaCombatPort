@@ -54,6 +54,54 @@ public final class ArenaBuiltinUnitClientTest {
     private static final List<JsonObject> ROWS = new ArrayList<>();
     private static int stage, ticks, failures, generation, index, entityId;
     private static boolean done, special, results;
+    private static boolean enteredDirect;
+    private static int inspection, inspectionFrames;
+    private static boolean previousHud;
+    private static void leaveInspection(){
+        if(inspection!=0)Minecraft.getInstance().options.hideGui=previousHud;
+        inspection=0;
+    }
+    // Two short inspection views during the idle window. Only the test
+    // harness sees these. Return to the ordinary camera before pressing a key.
+    static dev.capsulearena.client.camera.ArenaCameraController.View inspectionView(){
+        if(inspection==0||done||!Boolean.getBoolean("capsulearena.tests.enabled"))return null;
+        var actor=current();
+        if(actor==null || actor.getId()!=entityId)return null;
+        boolean side=inspection==2;
+        float heading=actor.getYRot()+(side?-38f:0f);
+        double angle=Math.toRadians(heading);
+        double depth=side?4.85:4.16;
+        double lift=side?1.18:.18;
+        var focus=actor.position().add(0,side?1.18:1.28,0);
+        var eye=focus.add(-Math.sin(angle)*depth,lift,Math.cos(angle)*depth);
+        var ray=focus.subtract(eye).normalize();
+        return new dev.capsulearena.client.camera.ArenaCameraController.View(eye,heading+180f,
+            (float)-Math.toDegrees(Math.asin(ray.y)),ray);
+    }
+    private static final ArenaCameraAimFixture bladeAim=new ArenaCameraAimFixture();
+    private static dev.capsulearena.client.camera.SourceMouseProfile bladeMouse;
+    private static boolean aimStarted,requestedLock;
+    private static void endAim(){
+        if(aimStarted) {
+            Minecraft.getInstance().options.keyUse.setDown(false);
+            dev.capsulearena.client.camera.ArenaMouseInputController.endDeterministicTest();
+            aimStarted=false;
+        }
+    }
+    private static net.minecraft.world.level.GameType ownedMode;
+    private static java.util.UUID ownedPilot;
+    private static int directHits, hudWait;
+    private static final boolean FACES_ONLY = System.getenv("ROSTER_FACES_ONLY") != null;
+    private static String standing = "";
+    private static final java.util.Map<String,Float> BLINKS=java.util.Map.ofEntries(java.util.Map.entry("90001",38f),java.util.Map.entry("90002",52f),java.util.Map.entry("90003",46f),java.util.Map.entry("90004",73f),java.util.Map.entry("90011",28f),java.util.Map.entry("90012",47f),java.util.Map.entry("90013",39f),java.util.Map.entry("90014",57f),java.util.Map.entry("90015",62f),java.util.Map.entry("90016",33f),java.util.Map.entry("90017",30f));
+    private static void restorePlayer() {
+        var mc=Minecraft.getInstance();var server=mc.getSingleplayerServer();var id=ownedPilot;var mode=ownedMode;
+        if(server!=null && id!=null && mode!=null) {
+            server.executeBlocking(()->{var p=server.getPlayerList().getPlayer(id);if(p!=null)p.setGameMode(mode);});
+            ownedMode=null;ownedPilot=null;
+        }
+    }
+
     /** Unit-change window: 0 not started, 1 changed during the fixture's ranged action, 2 first draw checked. */
     private static int windowState;
     /** The fixture unit's published ranged playback ANI at that change (written on the server thread). */
@@ -79,6 +127,12 @@ public final class ArenaBuiltinUnitClientTest {
         ARTIFACTS.clear(); ROWS.clear(); UNITS.clear(); PERSONA.clear();
         UnitRegistry.getAllUnits().stream().filter(d -> d.getUnitId().matches("9\\d{4}"))
                 .sorted(Comparator.comparing(UnitDefinition::getUnitId)).forEach(UNITS::add);
+        ArenaWeaponSelectionClientTest.inspection=ArenaBuiltinUnitClientTest::inspectionView;
+        var head=System.getenv("ROSTER_PROBE_FIRST");
+        if(head!=null&&!head.isBlank()){
+            var first=java.util.List.of(head.split(","));
+            UNITS.sort(java.util.Comparator.comparingInt(u->first.indexOf(u.getUnitId())<0?5000:first.indexOf(u.getUnitId())));
+        }
         directory = root().resolve(("run/"+ContentIdentity.researchPrefix()+"tests/builtin-units-") + UUID.randomUUID());
         SOUNDS.clear();
     }
@@ -98,7 +152,7 @@ public final class ArenaBuiltinUnitClientTest {
             if (owner == null || owner.getTestFixtureGeneration() != generation || !owner.hasAppliedUnitDefinition()) return null;
             if (stage == 1) {
                 entityId = owner.getId(); camera = mc.options.getCameraType();
-                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); stage = 2; ticks = 0;
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); stage = 2; ticks = 0; if (FACES_ONLY) { special = true; results = true; index = 0; stage = 30; }
             }
             if (index >= UNITS.size()) {
                 if (results) return finish();
@@ -114,7 +168,36 @@ public final class ArenaBuiltinUnitClientTest {
             }
             if (results) return resultsStage(mc, definition);
             if (special) return specialStage(mc, owner, definition);
+            if(stage==53){
+                if(ticks<8)return null;
+                mc.getSingleplayerServer().executeBlocking(()->{
+                    var player=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                    if(player.getVehicle() instanceof UnitEntity g){
+                        g.setHealth(g.getMaxHealth()*.42f);g.setSourceSpForTest(20000);
+                    }
+                });
+                stage=54;ticks=0;return null;
+            }
+            if(stage==54){
+                if(ticks>100)throw new IllegalStateException("automatic awakening missing "+owner.getUnitId());
+                if(!owner.getUnitId().equals(definition.getUnitId())||!owner.getTransformAnimationAction().isBlank())return null;
+                entityId=owner.getId();stage=2;ticks=0;return null;
+            }
+            if (stage==52) {
+                if(!owner.getUnitId().equals(definition.getUnitId()))throw new IllegalStateException("deployment "+definition.getUnitId()+" got "+owner.getUnitId());
+                entityId=owner.getId();stage=2;ticks=0;return null;
+            }
             if (!definition.getUnitId().equals(owner.getUnitId())) {
+                if(definition.getUnitId().equals("90151") && windowState==2){
+                    var moon=new BareMetalCombatFixturePayload("90015","visual_melee_no_target");
+                    generation=moon.generation();PacketDistributor.sendToServer(moon);stage=53;ticks=0;
+                    return null;
+                }
+                if(dev.capsulearena.combat.SourceFormDeployment.alternateAtDeployment(definition.getUnitId())&&windowState==2){
+                    var form=new BareMetalCombatFixturePayload(definition.getUnitId(),"visual_deployed_transform");
+                    generation=form.generation();PacketDistributor.sendToServer(form);stage=52;ticks=0;
+                    return null;
+                }
                 boolean window = windowState == 0;
                 if (window) windowState = 1;
                 mc.getSingleplayerServer().execute(() -> {
@@ -165,6 +248,23 @@ public final class ArenaBuiltinUnitClientTest {
                             definition.getUnitId(), drawnAnimation, previous);
                     windowState = 2;
                 }
+                // Fit the two optional angles inside the ordinary idle window.
+                // The 40-tick minimum, per-scenario deadline and action checks stay intact.
+                if(inspectionFrames<22){
+                    inspectionFrames++;
+                    if(inspectionFrames==8) {
+                        previousHud=mc.options.hideGui;
+                        mc.options.hideGui=true;
+                        inspection=1;
+                    } else if(inspectionFrames==14) {
+                        capture(definition.getUnitId()+"-front",drawnModel.toString(),drawnAnimation.toString());
+                        inspection=2;
+                    } else if(inspectionFrames==20) {
+                        capture(definition.getUnitId()+"-quarter",drawnModel.toString(),drawnAnimation.toString());
+                        leaveInspection();
+                    }
+                    return null;
+                }
                 if (ticks < 40) return null;
                 String missingHud = missingFixedPersonaDraw(definition);
                 if (missingHud != null) {
@@ -185,6 +285,7 @@ public final class ArenaBuiltinUnitClientTest {
                     throw new IllegalStateException("built-in unit item icon missing: " + itemTex + " / " + itemModel);
                 var iconRow = new JsonObject(); iconRow.addProperty("label", definition.getUnitId() + "-item-icon");
                 iconRow.addProperty("ok", true); ROWS.add(iconRow);
+                inspectionFrames=0;
                 capture(definition.getUnitId() + "-stand", drawnModel.toString(), drawnAnimation.toString());
                 mc.options.keyUp.setDown(true); stage = 3; ticks = 0; return null;
             }
@@ -217,18 +318,81 @@ public final class ArenaBuiltinUnitClientTest {
             }
             // Weapon slot 1 (rifle), then weapon slot 0 (saber): select with the physical hotbar key, fire with
             // the physical attack key, keep a frame mid-action, and wait for the action's own sound.
+            if(stage==4 && definition.getCombatWeapon(1).getDeliveryKind()==dev.capsulearena.combat.WeaponDeliveryKind.REMOTE_MELEE){
+                var flight=new BareMetalCombatFixturePayload(definition.getUnitId(),"remote_melee");
+                generation=flight.generation();PacketDistributor.sendToServer(flight);stage=45;ticks=0;return null;
+            }
+            if(stage==45){
+                if(ticks<12)return null;
+                entityId=owner.getId();
+                if(!aimStarted){
+                    bladeMouse=dev.capsulearena.client.camera.SourceMouseProfile.load();
+                    dev.capsulearena.client.camera.ArenaMouseInputController.beginDeterministicTest(bladeMouse);
+                    bladeAim.reset();aimStarted=true;requestedLock=false;
+                    mc.player.setYRot(0f);mc.player.setXRot(0f);
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[1].getKey());SOUNDS.clear();
+                    return null;
+                }
+                var target=owner.level().getEntitiesOfClass(UnitEntity.class,owner.getBoundingBox().inflate(128),e->e!=owner&&e.isAlive()).stream().findFirst().orElse(null);
+                if(ticks>220)throw new IllegalStateException("unable to acquire remote melee target "+definition.getUnitId());
+                if(target==null || owner.getWeaponSlot()!=1 || !bladeAim.step(owner,target.getSourceCombatOrigin(),bladeMouse))return null;
+                if(owner.getLockedTargetId()!=target.getId()){
+                    if(!requestedLock){mc.options.keyUse.setDown(true);requestedLock=true;}
+                    return null;
+                }
+                stage=5;ticks=0;return null;
+            }
             if (stage == 4 || stage == 7) {
                 if (ticks < 20) return null;
+                if (!owner.onGround() || !owner.getTransformAnimationAction().isBlank()) {
+                    if(ticks<65)return null;
+                }
+                // Do not send the attack edge on the landing clip or during a pending selection.
+                if (stage==4 && owner.getUnitDefinition().getMovementAudio()!=null && ticks<42) return null;
                 int slot = stage == 4 ? 1 : 0;
                 net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[slot].getKey());
                 SOUNDS.clear(); stage++; ticks = 0; return null;
             }
+            if(stage==46){entityId=owner.getId();stage=7;ticks=0;return null;}
             if (stage == 5 || stage == 8) {
-                if (ticks < 10) return null;
+                if (ticks < 12) return null;
+                if (owner.getSyncedAttackFsmState()!=dev.capsulearena.combat.AttackState.IDLE || owner.getWeaponSlot()!=(stage==5?1:0)) {
+                    if(ticks>96)throw new IllegalStateException("selection not ready "+owner.getUnitId());
+                    return null;
+                }
+                CapsuleArena.LOGGER.info("[roster-key] id={} selected={} state={} ammo={} alt={} action={}",
+                        owner.getUnitId(),owner.getWeaponSlot(),owner.getSyncedAttackFsmState(),
+                        owner.getSyncedWeaponHudAmmoCurrent(owner.getWeaponSlot()),owner.isSourceAlternateCombatMode(),owner.getTransformAnimationAction());
                 ArenaRuntimeTests.pressPrimaryAttack(4); stage++; ticks = 0; return null;
             }
             if (stage == 6 || stage == 9) {
                 int slot = stage == 6 ? 1 : 0;
+                if(stage==6 && ticks==2){
+                    previousHud=mc.options.hideGui;
+                    mc.options.hideGui=true;
+                    inspection=1;
+                }
+                if(stage==6 && ticks==5){
+                    capture(definition.getUnitId()+"-second-front",String.valueOf(drawnModel),String.valueOf(drawnAnimation));
+                    leaveInspection();
+                }
+                if(ticks==1 || ticks==3 || ticks==7 || ticks==21 || ticks==65){
+                    CapsuleArena.LOGGER.info("[roster-local] form={} controller={} held={} selection={} obs={} gate={} hg={} sp={} gauge={}",
+                     owner.getUnitId(),owner.getSyncedAttackFsmState(),mc.options.keyAttack.isDown(),mc.player.getInventory().selected,owner.getWeaponSlot(),dev.capsulearena.client.camera.ArenaCameraController.suppressesPrimaryAim(owner),owner.getHealth(),owner.getSourceSp(),owner.getBoostGauge());
+                    mc.getSingleplayerServer().execute(()->{
+                        var rider=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                        if(rider.getVehicle() instanceof UnitEntity server){
+                            var fsm=server.getAttackFSM();var weapon=fsm.getWeaponSlot(slot);
+                            CapsuleArena.LOGGER.info("[roster-admission] inventory={} held={} originalSlot={} movement={} reject={} weapon cooldown={} gate={}",
+                                rider.getInventory().selected,server.isOriginalPrimaryAttackInputHeld(),server.getOriginalPrimaryAttackSlot(),server.getMovementFSM().getCurrentState(),
+                                fsm.getLastAttackRefusal(),server.getSyncedWeaponHudCooldownCurrent(slot),server.isSourceKnockdownAttackBlocked());
+                            CapsuleArena.LOGGER.info("[roster-server] id={} state={} ammo={} slot={} health={} weapon={} pending={} played={} charge={}",
+                              server.getUnitId(),fsm.getCurrentState(),weapon.getAmmoCurrent(),server.getWeaponSlot(),server.getHealth(),weapon.getSourceWeaponId(),fsm.hasPendingPrimaryAttackCommand(),server.getPublishedAttackSnapshotForGameTest(),
+                              dev.capsulearena.combat.SourceChargeWeapons.charges(weapon.getSourceWeaponId()));
+                        }
+                    });
+                }
                 if (ticks == 7) capture(definition.getUnitId() + (slot == 1 ? "-rifle" : "-saber"), String.valueOf(drawnModel), String.valueOf(drawnAnimation));
                 String expected = (ContentIdentity.namespace()+":") + dev.capsulearena.animation.obs.ObsEventProcessor.soundEventIdFromPath(firstSound(definition, slot));
                 if (!SOUNDS.contains(expected)) {
@@ -239,6 +403,13 @@ public final class ArenaBuiltinUnitClientTest {
                 if (ticks < 30) return null;
                 var row = new JsonObject(); row.addProperty("label", definition.getUnitId() + "-slot" + slot + "-sound");
                 row.addProperty("sound", expected); ROWS.add(row);
+                if(stage==6&&aimStarted){
+                    endAim();
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                    var reset=new BareMetalCombatFixturePayload(definition.getUnitId(),"visual_melee_no_target");
+                    generation=reset.generation();PacketDistributor.sendToServer(reset);
+                    stage=46;ticks=0;return null;
+                }
                 if (stage == 6) { stage = 7; ticks = 0; return null; }
                 if (definition.getAmmoReset() != null) { stage = 20; ticks = 0; return null; }
                 index++; stage = 2; ticks = 0;
@@ -292,7 +463,18 @@ public final class ArenaBuiltinUnitClientTest {
         if (stage == 10) {
             boolean melee = definition.getCombatWeapon(3).getSpecialAttackFamily() == SpecialAttackFamily.SPECIAL_MELEE;
             // The target is left at 1 HP: the special destroys it and the server sends this pilot its kill notice.
-            var request = new BareMetalCombatFixturePayload(id, melee ? "special_melee_finish" : "special_ranged_finish");
+            var type = definition.getCombatWeapon(3).getSpecialAttackFamily();
+            String testCase = switch(type) {
+                case SPECIAL_MAP_WEAPON -> "special_map_weapon";
+                case SPECIAL_RUSH -> "default_rush";
+                default -> melee ? "special_melee_finish" : "special_ranged_finish";
+            };
+            enteredDirect=false;directHits=0;hudWait=0;
+            if(type==SpecialAttackFamily.SPECIAL_RUSH){
+                ownedPilot=mc.player.getUUID();
+                mc.getSingleplayerServer().executeBlocking(()->ownedMode=mc.getSingleplayerServer().getPlayerList().getPlayer(ownedPilot).gameMode.getGameModeForPlayer());
+            }
+            var request = new BareMetalCombatFixturePayload(id,testCase);
             killNoticesBefore = dev.capsulearena.client.hud.ArenaPersonaHudRenderer.killNotices();
             generation = request.generation(); PacketDistributor.sendToServer(request);
             sessionsBefore = ArenaSpecialCameraController.sessionStarts();
@@ -313,6 +495,21 @@ public final class ArenaBuiltinUnitClientTest {
         if (stage == 12) {
             if (ticks < 10) return null;
             ArenaRuntimeTests.pressPrimaryAttack(4); stage = 13; ticks = 0; return null;
+        }
+        var type=definition.getCombatWeapon(3).getSpecialAttackFamily();
+        if(type==SpecialAttackFamily.SPECIAL_MAP_WEAPON||type==SpecialAttackFamily.SPECIAL_RUSH){
+            boolean rush=type==SpecialAttackFamily.SPECIAL_RUSH;
+            var state=owner.getSyncedAttackFsmState();
+            enteredDirect|=state!=dev.capsulearena.combat.AttackState.IDLE;
+            int count=rush?owner.getRushDamageHitCount():owner.getSourceMapDamageHitCount();
+            directHits=Math.max(count,directHits);
+            if(ticks==8||ticks==23||ticks==35)capture(id+"-special-"+ticks,String.valueOf(UnitMeshRenderer.lastRenderedModel(owner.getId())),String.valueOf(UnitMeshRenderer.lastRenderedAnimation(owner.getId())));
+            if(ticks>220)throw new IllegalStateException("no direct special hit "+id+" family="+type+" entered="+enteredDirect+" state="+state+" hits="+directHits+" rush="+owner.getRushDamagePulseCount()+" map="+owner.getSourceMapDamagePulseCount());
+            if(!enteredDirect||directHits<=0||state!=dev.capsulearena.combat.AttackState.IDLE)return null;
+            var row=new JsonObject();row.addProperty("label",id+"-direct-special");row.addProperty("family",type.name());row.addProperty("hits",directHits);
+            row.addProperty("ticks",ticks);ROWS.add(row);
+            CapsuleArena.LOGGER.info("[roster] {} {} direct hits {}",id,type,directHits);
+            restorePlayer(); index++; stage=10;ticks=0;return null;
         }
         if (stage == 13) {
             if (!ArenaSpecialCameraController.active()
@@ -352,7 +549,7 @@ public final class ArenaBuiltinUnitClientTest {
             throw new IllegalStateException("built-in unit " + id + " cinematic DELAY 1 contacts=" + contacts + " of " + hits.size()
                     + " " + hits.stream().map(r -> r.disposition + "/" + r.branch).distinct().toList());
         if (definition.getHudPersona() != null && !personaEventsSeen(definition)) {
-            if (ticks > 120) throw new IllegalStateException("built-in unit " + id + " persona texts not drawn: missing "
+            if (++hudWait > 120) throw new IllegalStateException("built-in unit " + id + " persona texts not drawn: missing "
                     + missingPersonaEvents(definition) + "; kill notices " + (dev.capsulearena.client.hud.ArenaPersonaHudRenderer.killNotices() - killNoticesBefore));
             return null;
         }
@@ -389,6 +586,42 @@ public final class ArenaBuiltinUnitClientTest {
                 });
             }
             if (ticks < (index == 0 ? 45 : 12)) return null;
+            mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().overworld().setDayTime(6000));
+            entityId = current().getId(); previousHud = mc.options.hideGui; mc.options.hideGui = true;
+            inspection = 1; stage = 40; ticks = 0; return null;
+        }
+        if (stage == 40 || stage == 41) {
+            var actor = current();
+            float frame = UnitMeshRenderer.lastRenderedAnimationFrame(actor.getId());
+            var clip = String.valueOf(UnitMeshRenderer.lastRenderedAnimation(actor.getId()));
+            if (stage == 40) {
+                float shut = BLINKS.get(id.substring(0, 2).equals("90") && id.charAt(2) != '0' ? "900" + id.substring(2, 4) : id);
+                if (ticks < 8 || frame < shut + .5f || frame > shut + 3.2f) {
+                    if (ticks > 260) throw new IllegalStateException("no blink on " + id + " clip=" + clip + " frame=" + frame);
+                    return null;
+                }
+                standing = clip;
+                capture(id + "-blink", clip, String.valueOf(frame));
+                stage = 41; ticks = 0; return null;
+            }
+            if (ticks == 2) mc.getSingleplayerServer().execute(() -> {
+                var rider = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                if (rider.getVehicle() instanceof UnitEntity hit) hit.getAttackFSM().applySourceNoDamageKnockdown(new net.minecraft.world.phys.Vec3(0, 0, 1));
+            });
+            // The stance fades into the fall over its first frames, and the drawn eyes with it.
+            if (ticks < 5 || clip.equals(standing) || frame < 8) {
+                if (ticks > 120) throw new IllegalStateException(id + " was not knocked down: clip=" + clip + " frame=" + frame);
+                return null;
+            }
+            capture(id + "-down", clip, String.valueOf(frame));
+            leaveInspection(); stage = 42; ticks = 0; return null;
+        }
+        if (stage == 42) {
+            // The replacement below needs a unit that has finished its reaction.
+            if (ticks < 30 || !String.valueOf(UnitMeshRenderer.lastRenderedAnimation(current().getId())).equals(standing)) {
+                if (ticks > 300) throw new IllegalStateException(id + " did not stand up again");
+                return null;
+            }
             var viewer = mc.player.getUUID();
             var seat = new dev.capsulearena.arena.network.RoomSnapshotPayload.Seat(viewer, unit, 1, true, 0);
             mc.setScreen(new dev.capsulearena.arena.client.ArenaRoomScreen(new dev.capsulearena.arena.network.RoomSnapshotPayload(
@@ -476,7 +709,7 @@ public final class ArenaBuiltinUnitClientTest {
     }
 
     private static Integer finish() {
-        done = true;
+        done = true; inspectionFrames=0; leaveInspection(); endAim(); restorePlayer();
         if (listening) { NeoForge.EVENT_BUS.unregister(LISTEN); listening = false; }
         var mc = Minecraft.getInstance();
         if (camera != null) mc.options.setCameraType(camera);

@@ -44,12 +44,17 @@ def audit(core, arena, ai):
             if path == core:
                 root='META-INF/capsulearena/'
                 index=json.loads(z.read(root+'builtin-packs-index.json'))
+                blobs={item['path']:root+'builtin-blobs/'+item['sha256'] for item in index['files']}
                 for item in index['files']:
-                    sha=hashlib.sha256(z.read(root+'builtin-packs/'+item['path'])).hexdigest()
-                    if sha!=item['sha256']:
+                    if hashlib.sha256(z.read(blobs[item['path']])).hexdigest()!=item['sha256']:
                         raise ValueError(item['path'])
-                ids=sorted(json.loads(z.read(n))['numericId'] for n in z.namelist() if n.endswith('-media/unit.cunit.json'))
-                if list(map(int,ids)) != [90001,90002,90003,90004]:
+                stored={n for n in z.namelist() if n.startswith(root+'builtin-blobs/') and not n.endswith('/')}
+                if stored!=set(blobs.values()):
+                    raise ValueError(f'Unlisted built-in files {sorted(stored-set(blobs.values()))[:5]}')
+                ids=sorted(int(json.loads(z.read(blob))['numericId']) for path_,blob in blobs.items() if path_.endswith('-media/unit.cunit.json'))
+                groups=json.loads(z.read(blobs['builtin-groups.json']))['groups']
+                listed=sorted(int(u) for g in groups for u in g['units'])
+                if ids!=listed or not {90001,90002,90003,90004}<=set(ids):
                     raise ValueError(ids)
             if path == ai:
                 for key in ('easy','medium','hard'):
@@ -57,9 +62,10 @@ def audit(core, arena, ai):
                         raise ValueError(key)
             if path == arena:
                 ns='assets/capsulearena_matches/'
-                theme=json.loads(z.read(ns+'arena/theme.json'))
-                for component in theme['components'].values():
-                    z.getinfo('assets/'+component['texture'].replace(':','/'))
+                names=[json.loads(z.read(ns+'lang/'+lang+'.json')) for lang in ('en_us','zh_cn')]
+                unnamed=[u for u in ids if any('arena.matches.'+str(u) not in table for table in names)]
+                if unnamed or set(names[0])!=set(names[1]):
+                    raise ValueError(f'Room text differs between languages or lacks mechs {unnamed}')
         output[path.name]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'classes':len(classes)}
     print(json.dumps(output,indent=2))
 

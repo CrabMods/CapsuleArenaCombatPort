@@ -25400,6 +25400,9 @@ public final class ArenaCombatGameTests {
             helper.succeed();
             return;
         }
+        // Forms that carry a gun in the first slot have no saber to check.
+        builtin = builtin.stream().filter(id -> UnitRegistry.getUnit(id).getCombatWeapon(0).getDeliveryKind()
+                == dev.capsulearena.combat.WeaponDeliveryKind.MELEE).toList();
         for (String id : builtin) {
             UnitEntity attacker = spawn(helper, new BlockPos(2, 2, 2), id);
             UnitEntity near = spawn(helper, new BlockPos(2, 2, 5));
@@ -25425,6 +25428,12 @@ public final class ArenaCombatGameTests {
 
             for (int i = 0; i < 120 && attack.getCurrentState() != AttackState.IDLE; i++) advance.accept(1);
             assertTrue(attack.getCurrentState() == AttackState.IDLE, "built-in unit " + id + " melee action ends: " + attack.getCurrentState());
+            // This loop runs inside one server tick, so a weapon that flies cannot arrive here.
+            // roster_ordinary_damage_reaches_each_target follows those over real ticks.
+            if (attack.getWeaponSlot(1).getSourceProfile().speedRateRaw() > 0) {
+                attacker.discard();
+                continue;
+            }
             UnitEntity far = spawn(helper, new BlockPos(2, 2, 12));
             float farBefore = far.getHealth();
             attacker.setWeaponSlot(1);
@@ -25546,7 +25555,12 @@ public final class ArenaCombatGameTests {
      * caster returns to idle after the script's 250 ms tail. */
     @GameTest(template = EMPTY_TEMPLATE, batch = "builtinUnits", timeoutTicks = 400)
     public static void builtin_units_special_cinematics_capture_and_settle(GameTestHelper helper) {
-        var builtin = UnitRegistry.getUnitIds().stream().filter(id -> id.matches("9\\d{4}")).sorted().toList();
+        // Rushes and sweeping shots have no close-up in any unit. Only captures do.
+        var builtin = UnitRegistry.getUnitIds().stream().filter(id -> id.matches("9\\d{4}"))
+                .filter(id -> switch (UnitRegistry.getUnit(id).getCombatWeapon(3).getSpecialAttackFamily()) {
+                    case SPECIAL_MELEE, SPECIAL_RANGED -> true;
+                    default -> false;
+                }).sorted().toList();
         if (builtin.isEmpty()) {
             CapsuleArena.LOGGER.info("[builtin units] none configured");
             helper.succeed();
@@ -27162,5 +27176,417 @@ public final class ArenaCombatGameTests {
         victim.discard();
         attacker.discard();
         helper.succeed();
+    }
+
+    // Controller-level coverage for this private collection. Live keypress coverage is additional.
+    @GameTest(template=EMPTY_TEMPLATE,batch="roster",timeoutTicks=200)
+    public static void roster_completes_each_form_route(GameTestHelper helper) {
+        String[][] paths={
+            {"90011","90111","90011"}, {"90012","90121","90122","90012"},
+            {"90013","90131"}, {"90014","90141","90142","90143","90014"}, {"90016","90161","90016"}
+        };
+        int edges=0;
+        for(String[] path:paths){
+            var g=spawn(helper,new BlockPos(4,2,4),path[0]);
+            g.setNoAi(true);g.setNoGravity(true);
+            g.setHealth(g.getMaxHealth()*.81f);
+            try{
+                for(int i=1;i<path.length;i++){
+                    String from=path[i-1], to=path[i];
+                    float hp=g.getHealth();
+                    assertTrue(g.requestTransform(),"form admission "+from+" to "+to);
+                    assertTrue(!g.getTransformAnimationAction().isBlank(),"missing transition on "+from);
+                    finishType1FormClock(g);
+                    assertTrue(g.getUnitId().equals(to),"expected "+to+" got "+g.getUnitId()+" from "+from);
+                    assertTrue(Math.abs(hp-g.getHealth())<.1f,"health changed on "+from);
+                    for(int slot=0;slot<4;slot++){
+                        var active=g.getAttackFSM().getWeaponSlot(slot);
+                        var declared=g.getUnitDefinition().getCombatWeapon(slot);
+                        assertTrue(active.isEnabled()==(declared!=null) && (!active.isEnabled() || active.getSourceWeaponId()==declared.getSourceWeaponId()),"stale bank on "+to+"/"+slot);
+                    }
+                    edges++;
+                }
+                if(path[0].equals("90013"))assertTrue(!g.requestTransform(),"purge must be one-way");
+            } finally {g.discard();}
+        }
+        var pilot=roomPilot(helper,"roster_moon",helper.absoluteVec(new Vec3(8.5,2,2.5)));
+        var g=spawn(helper,new BlockPos(3,2,3),"90015");
+        try{
+            g.setNoAi(true);g.setNoGravity(true);
+            assertTrue(pilot.startRiding(g,true),"automatic form pilot");
+            g.setSourceSpForTest(20000);
+            assertTrue("90015".equals(g.getUnitId()),"awakened at full health");
+            g.setSourceSpForTest(0);
+            g.setHealth(g.getMaxHealth()*.4f);
+            g.setSourceSpForTest(19999);
+            assertTrue("90015".equals(g.getUnitId()),"awakened below SP gate");
+            g.setSourceSpForTest(20000);
+            finishType1FormClock(g);
+            assertTrue("90151".equals(g.getUnitId()) && g.isSourceServerAlternateForm(),"missing automatic entry");
+            g.setSourceSpForTest(0);
+            finishType1FormClock(g);
+            assertTrue("90015".equals(g.getUnitId()) && !g.isSourceServerAlternateForm(),"missing automatic exit");
+            edges+=2;
+        }finally{pilot.stopRiding();g.discard();cleanupRoomPilots(pilot);}
+        assertTrue(edges==14,"all directed transitions");
+        CapsuleArena.LOGGER.info("[roster] verified {} transitions",edges);
+        helper.succeed();
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterInputs",timeoutTicks=300)
+    public static void roster_activates_all_ordinary_slots(GameTestHelper helper) {
+        int attempts=0;int forms=0;var issues=new java.util.ArrayList<String>();
+        for(var id:UnitRegistry.getUnitIds().stream().filter(s->s.matches("9[0-9]{4}")).sorted().toList()){
+            var d=UnitRegistry.getUnit(id);
+            assertTrue(d!=null&&d.getCombatWeapon(3)!=null,"missing special "+id);
+            forms++;
+            for(int slot=0;slot<4;slot++){
+                var u=spawn(helper,new BlockPos(3,2,3),id);
+                u.setNoAi(true);u.setNoGravity(true);
+                try {
+                    var w=u.getAttackFSM().getWeaponSlot(slot);
+                    var declared=d.getCombatWeapon(slot);
+                    if(declared==null){assertTrue(!w.isEnabled(),"unwanted slot "+id+"/"+slot);continue;}
+                    assertTrue(w.isEnabled()&&w.getSourceWeaponId()==declared.getSourceWeaponId(),"equipment "+id+"/"+slot);
+                    if(slot==3){
+                        switch(declared.getSpecialAttackFamily()){
+                          case SPECIAL_RUSH -> {
+                            assertTrue(w.hasAttributedSourceRushMotion(),"rush identity "+id);
+                            var plan=w.getSourceRushActionTiming("sp_rush_combo",w.getSourceAnimationPlaybackRate("sp_rush_combo"));
+                            assertTrue(plan!=null&&!plan.motions().isEmpty()&&plan.messages().size()>=2,"rush trajectory "+id);
+                          }
+                          case SPECIAL_MAP_WEAPON -> assertTrue(dev.capsulearena.combat.SourceMapWeaponTiming.find(id,w)!=null,"map clock "+id);
+                          case SPECIAL_RANGED,SPECIAL_MELEE -> assertTrue(!w.getAnimations().isEmpty(),"special cut "+id);
+                          default -> issues.add(id+" unresolved special");
+                        }
+                        continue;
+                    }
+                    if(id.equals("90014")&&slot==1) {
+                        var cfg=dev.capsulearena.combat.SourceChargeWeapons.of(w.getSourceWeaponId());
+                        assertTrue(cfg!=null&&cfg.stages().size()==3&&declared.getChargeStageWeapons().size()==2,"charge stages");
+                        for(var stage:cfg.stages())if(stage.weapon()!=0)assertTrue(declared.getChargeStageWeapon(stage.weapon())!=null,"missing charged shot");
+                    }
+                    if(w.getDeliveryKind()==dev.capsulearena.combat.WeaponDeliveryKind.FUNNEL) {
+                        var fsm=u.getAttackFSM();
+                        u.setWeaponSlot(1);
+                        var clock=monotonicAttackFixtureClock(u);
+                        fsm.trySelectWeapon(slot);clock.accept(1);
+                        assertTrue(fsm.getCurrentState()==AttackState.FUNNEL_DEPLOY&&u.getWeaponSlot()==slot,"deploy "+id);
+                        clock.accept(20);
+                        var actor=ModEntities.PROJECTILE.get().create(helper.getLevel());
+                        assertTrue(actor!=null,"funnel actor factory");
+                        try {
+                            actor.configureMoving(u,w,u.getSourceCombatOrigin(),new Vec3(0,0,1),-1,w.range);
+                            var profile=actor.getSourceFunnelActorProfile();
+                            assertTrue(profile!=null,"missing actor "+id);
+                            if(id.equals("90012"))assertTrue(profile.modelPathForFunnelId(0).contains("90008"),"porcelain fan binding");
+                        }finally{actor.discard();}
+                        attempts++;continue;
+                    }
+                    u.setWeaponSlot(slot);
+                    var machine=u.getAttackFSM();
+                    machine.tryAttack(slot);
+                    boolean entered=false;
+                    for(int k=0;k<28;k++){
+                        machine.tick(k);
+                        if(machine.getCurrentState()!=AttackState.IDLE)entered=true;
+                    }
+                    if(!entered)issues.add(id+"/"+slot+" "+declared.getDeliveryKind());
+                    attempts++;
+                }catch(Exception x){issues.add(id+"/"+slot+" "+x.toString());}
+                finally{u.discard();}
+            }
+        }
+        CapsuleArena.LOGGER.info("[roster] {} forms {} ordinary slots. Issues {}",forms,attempts,issues);
+        assertTrue(forms==20&&attempts>=50&&issues.isEmpty(),"roster ordinary slots "+issues);
+        helper.succeed();
+    }
+
+    // Live contacts follow the same fixture used by the stock five-swing and
+    // interrupted-combo tests. Every swing must be admitted by the normal FSM.
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterMelee",timeoutTicks=340)
+    public static void roster_melee_closes_each_chain(GameTestHelper helper) {
+        checkRosterMelee(helper,0);
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterMeleeHeld",timeoutTicks=340)
+    public static void roster_melee_holding_attack_cannot_juggle(GameTestHelper helper) {
+        checkRosterMelee(helper,1);
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterMeleeInterrupt",timeoutTicks=340)
+    public static void roster_melee_stun_survives_interruptions(GameTestHelper helper) {
+        checkRosterMelee(helper,2);
+    }
+
+    private static void checkRosterMelee(GameTestHelper helper,int mode) {
+        var errors=new java.util.ArrayList<String>();
+        var ids=UnitRegistry.getUnitIds().stream().filter(k->k.matches("9[0-9]{4}")).sorted().toList();
+        int checked=0;
+        for (String id:ids) {
+            var def=UnitRegistry.getUnit(id);
+            if(def.getCombatWeapon(0).getDeliveryKind()!=dev.capsulearena.combat.WeaponDeliveryKind.MELEE)continue;
+            checked++;
+            var actor=spawn(helper,new BlockPos(2,6,2),id);
+            var target=spawn(helper,new BlockPos(2,6,5),"10001");
+            actor.setNoAi(true);actor.setNoGravity(true);target.setNoAi(true);target.setNoGravity(true);
+            actor.setYRot(0f);actor.setXRot(0f);
+            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            target.setHealth(1000);
+            var fsm=actor.getAttackFSM();
+            var slot=fsm.getWeaponSlot(0);
+            var values=new java.util.ArrayList<Integer>();
+            var numbers=new java.util.ArrayList<Integer>();
+            int tick=1;
+            int count=slot.comboMax;
+            int intended=switch(id){
+                case "90013","90017" -> 1;
+                case "90003","90122","90142","90151" -> 4;
+                case "90004","90131","90161" -> 5;
+                default -> 3;
+            };
+            boolean push=dev.capsulearena.combat.SourceMeleeTrackingRuntime.usesTracking(slot.getSourceProfile());
+            boolean expectedPush=java.util.Set.of("90001","90002","90003","90004","90111","90122","90131","90142","90151","90161").contains(id);
+            String issue="";
+            try{
+                actor.setWeaponSlot(0);
+                fsm.tryAttack(0);
+                for(int step=0;step<count;step++){
+                    int before=target.getHitReactionSequence();
+                    for(int wait=0;wait<64&&target.getHitReactionSequence()==before;wait++){
+                        if(mode==1 && tick>1)fsm.tryAttackHeld(0);
+                        fsm.tick(tick++);
+                    }
+                    if(target.getHitReactionSequence()!=before+1){issue="contact "+step+" missing "+fsm.getCurrentState();break;}
+                    int expectedStep=mode==2?0:step;
+                    numbers.add(fsm.getComboTracker().getCurrentCombo());
+                    values.add(target.getLastStunAppliedRaw());
+                    if(numbers.get(step)!=expectedStep){issue="wrong swing "+step;break;}
+                    if(mode==1){
+                        float hp=target.getHealth();
+                        int seq=target.getHitReactionSequence();
+                        for(int w=0;w<100;w++){fsm.tryAttackHeld(0);fsm.tick(tick++);}
+                        if(hp!=target.getHealth()||target.getHitReactionSequence()!=seq)issue="held key repeated contact";
+                        if(values.get(0)!=(1000+intended-1)/intended)issue="incorrect first stun";
+                        if(count>1&&target.getLastUnitHurtState()!=SourceUnitHurtState.NORMAL)issue="premature down";
+                        break;
+                    }
+                    if(step+1<count){
+                        if(target.getLastUnitHurtState()!=SourceUnitHurtState.NORMAL){issue="premature down "+step;break;}
+                        if(mode==0){
+                            for(int w=0;w<64&&fsm.getMeleeContinuationTicksRemaining()==0&&fsm.getCurrentState()==AttackState.MELEE_ATTACK;w++)fsm.tick(tick++);
+                            if(fsm.getMeleeContinuationTicksRemaining()<=0){issue="no continuation "+step;break;}
+                            fsm.tryAttack(0);fsm.tick(tick++);
+                        }else if(mode==2){
+                            for(int w=0;w<72&&fsm.getCurrentState()!=AttackState.IDLE;w++)fsm.tick(tick++);
+                            if(fsm.getCurrentState()!=AttackState.IDLE){issue="did not clear";break;}
+                            fsm.tryAttack(0);
+                        }
+                    }
+                }
+                if(issue.isEmpty() && (mode!=1||count==1)){
+                    if(target.getLastUnitHurtState()!=SourceUnitHurtState.KNOCKDOWN||target.getSourceMeleeStunAccumulatedRaw()!=0)issue="last contact did not knock down";
+                    else{
+                        consumeVictimMoveForSynchronousContactFixture(target);
+                        if(target.getAttackFSM().getCurrentState()!=AttackState.KNOCKDOWN)issue="down state not consumed";
+                        float hp=target.getHealth();
+                        for(int w=0;w<80;w++){if(w%3==0)fsm.tryAttack(0);fsm.tick(tick++);}
+                        if(target.getHealth()!=hp)issue="continued damage while down";
+                    }
+                }
+                if(count!=intended||push!=expectedPush)issue+=" profile mismatch";
+            }finally{
+                CapsuleArena.LOGGER.info("[roster-combo] unit={} mode={} count={} push={} indexes={} stun={} state={} loss={} issue={}",id,mode,count,push,numbers,values,target.getLastUnitHurtState(),1000-target.getHealth(),issue);
+                actor.discard();target.discard();
+            }
+            if(!issue.isEmpty())errors.add(id+" "+issue);
+        }
+        assertTrue(checked==16 && errors.isEmpty(),"melee mode "+mode+" checked="+checked+" issues="+errors);
+        helper.succeed();
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterRooms",timeoutTicks=440)
+    public static void roster_rooms_offer_all_bases_and_keep_branches_on_their_parent(GameTestHelper helper){
+        var bases=List.of("90001","90002","90003","90004","90011","90012","90013","90014","90015","90016","90017");
+        int hidden=0;
+        for(String id:UnitRegistry.getUnitIds())if(id.matches("9[0-9]{4}")){
+            int number=Integer.parseInt(id);
+            var bank=dev.capsulearena.battle.SourceRoomUnitBanks.bank(id);
+            var entry=dev.capsulearena.hud.SourceUnitCatalog.bundled().entry(number);
+            assertTrue(bank!=null,"missing room bank "+id);
+            if(bases.contains(id)){
+                assertTrue(entry!=null&&entry.catalogEnabled()&&!dev.capsulearena.data.CreativeFormVisibility.hidden(id),"missing base "+id);
+            }else{
+                assertTrue((entry==null||!entry.catalogEnabled())&&dev.capsulearena.data.CreativeFormVisibility.hidden(id),"alternate exposed "+id);
+                hidden++;
+            }
+        }
+        assertTrue(hidden==9,"exactly nine transform-only forms");
+        builtinRoomRound(helper,bases,0);
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterContacts",timeoutTicks=460)
+    public static void roster_ordinary_damage_reaches_each_target(GameTestHelper helper){
+        var forms=UnitRegistry.getUnitIds().stream().filter(id->id.matches("9[0-9]{4}")).sorted().toList();
+        assertTrue(forms.size()==20,"all twenty forms");
+        var attackers=new ArrayList<UnitEntity>();var defenders=new ArrayList<UnitEntity>();
+        var origins=new ArrayList<Vec3>();var holds=new ArrayList<Vec3>();
+        var labels=new ArrayList<String>();var issues=new ArrayList<String>();
+        for(String id:forms)for(int slot=0;slot<=1;slot++){
+            int i=attackers.size();int x=2+(i%8)*84;int z=2+(i/8)*120;
+            var g=spawn(helper,new BlockPos(x,20,z),id);g.setNoAi(true);g.setNoGravity(true);
+            var fsm=g.getAttackFSM();
+            var w=fsm.getWeaponSlot(slot);
+            boolean close=w.getDeliveryKind()==dev.capsulearena.combat.WeaponDeliveryKind.MELEE;
+            var victim=spawn(helper,new BlockPos(x,20,z+(close?3:10)),UnitRegistry.effectiveDefaultUnitId());
+            victim.setNoAi(true);victim.setNoGravity(true);
+            victim.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);victim.setHealth(1000);
+            attackers.add(g);defenders.add(victim);
+            holds.add(victim.position());origins.add(g.position());labels.add(id+"/"+slot+" "+w.getDeliveryKind());
+            g.setWeaponSlot(slot);g.setYRot(0);g.setXRot(0);
+        }
+        helper.onEachTick(()->{
+            for(int i=0;i<attackers.size();i++){
+                var g=attackers.get(i);var v=defenders.get(i);
+                v.setPos(holds.get(i));v.setDeltaMovement(Vec3.ZERO);
+                if(helper.getTick()<8){g.setPos(origins.get(i));g.setYRot(0);g.setXRot(0);g.setDeltaMovement(Vec3.ZERO);}
+            }
+        });
+        helper.runAtTickTime(7,()->{
+            for(int i=0;i<attackers.size();i++){
+                var g=attackers.get(i);int slot=i%2;
+                var w=g.getAttackFSM().getWeaponSlot(slot);
+                if(w.getDeliveryKind()!=dev.capsulearena.combat.WeaponDeliveryKind.MELEE){
+                    g.setYRot(0);g.setXRot(0);g.toggleSourceLockOn();
+                }
+                g.getAttackFSM().tryAttack(slot);
+            }
+        });
+        helper.runAtTickTime(175,()->{
+            for(int i=0;i<attackers.size();i++){
+                var g=attackers.get(i);var v=defenders.get(i);var w=g.getAttackFSM().getWeaponSlot(i%2);
+                float dealt=1000-v.getHealth();
+                CapsuleArena.LOGGER.info("[roster-contact] {} hpLoss={} weapon={} lastHit={} ammo={}",labels.get(i),dealt,w.getSourceWeaponId(),v.getLastHitWeaponId(),w.getAmmoCurrent());
+                if(dealt<=0||v.getLastHitWeaponId()!=w.getSourceWeaponId())issues.add(labels.get(i));
+                g.discard();v.discard();
+            }
+            assertTrue(issues.isEmpty(),"expected damage from each slot "+issues);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterExtras",timeoutTicks=240)
+    public static void roster_utility_slots_move_and_apply_their_effects(GameTestHelper helper) {
+        var support=spawn(helper,new BlockPos(6,18,6),"90016");
+        var slide=spawn(helper,new BlockPos(32,18,18),"90143");
+        support.setNoAi(true);slide.setNoAi(true);
+        support.setWeaponSlot(2);slide.setWeaponSlot(2);slide.setYRot(0);
+        var begin=slide.position();
+        support.getAttackFSM().tryAttack(2);slide.getAttackFSM().tryAttack(2);
+        tickAttackFsm(support,1);tickAttackFsm(slide,12);
+        int buff=support.getAttackFSM().getWeaponSlot(2).getSourceProfile().specialFeatureId();
+        assertTrue(buff>0 && support.getSourceCombatItemStatusIds().contains(buff) &&
+            support.getSourceCombatItemStatusTicks()>0, "support mode must grant the voice buff");
+        assertTrue(slide.position().subtract(begin).horizontalDistance()>7.5 &&
+            Math.abs(slide.getZ()-begin.z)<.01&&slide.getAttackFSM().getWeaponSlot(2).getAmmoCurrent()==2,
+            "blink lateral distance="+slide.position().subtract(begin)+" ammo="+slide.getAttackFSM().getWeaponSlot(2).getAmmoCurrent());
+        CapsuleArena.LOGGER.info("[roster] support ticks={} blink={}",support.getSourceCombatItemStatusTicks(),slide.position().subtract(begin));
+        support.discard();slide.discard();helper.succeed();
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterSecondary",timeoutTicks=260)
+    public static void roster_third_slot_impacts_are_attributed(GameTestHelper helper){
+        var ids=List.of("90004","90011","90013","90015","90017","90122","90151");
+        var users=new ArrayList<UnitEntity>();var targets=new ArrayList<UnitEntity>();
+        var anchors=new ArrayList<Vec3>();
+        for(int i=0;i<ids.size();i++){
+            var actor=spawn(helper,new BlockPos(i*80+2,18,2),ids.get(i));
+            var target=spawn(helper,new BlockPos(i*80+2,18,16),"10001");
+            actor.setNoAi(true);actor.setNoGravity(true);actor.setWeaponSlot(2);
+            target.setNoAi(true);target.setNoGravity(true);
+            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);target.setHealth(1000);
+            actorsFace(actor,target);
+            users.add(actor);targets.add(target);anchors.add(target.position());
+        }
+        helper.onEachTick(()->{
+            for(int i=0;i<ids.size();i++){
+                targets.get(i).setPos(anchors.get(i));targets.get(i).setDeltaMovement(Vec3.ZERO);
+            }
+        });
+        helper.runAtTickTime(7,()->{
+            for(int i=0;i<ids.size();i++){
+                var actor=users.get(i);actorsFace(actor,targets.get(i));
+                actor.toggleSourceLockOn();actor.getAttackFSM().tryAttack(2);
+            }
+        });
+        helper.runAtTickTime(170,()->{
+            var failures=new ArrayList<String>();
+            for(int i=0;i<ids.size();i++){
+                var actor=users.get(i);var target=targets.get(i);
+                var weapon=actor.getAttackFSM().getWeaponSlot(2);
+                float loss=1000-target.getHealth();
+                CapsuleArena.LOGGER.info("[roster-contact] {}/2 {} hpLoss={} weapon={} lastHit={} statuses={}",
+                   ids.get(i),weapon.getDeliveryKind(),loss,weapon.getSourceWeaponId(),target.getLastHitWeaponId(),target.getSourceCombatItemStatusIds());
+                if(loss<=0||target.getLastHitWeaponId()!=weapon.getSourceWeaponId())failures.add(ids.get(i));
+                target.discard();actor.discard();
+            }
+            assertTrue(failures.isEmpty(),"third-slot impacts "+failures);helper.succeed();
+        });
+    }
+
+    private static void actorsFace(UnitEntity actor,UnitEntity target){
+        var aim=target.getBoundingBox().getCenter().subtract(actor.getSourceCombatOriginForGameTest());
+        actor.setYRot((float)Math.toDegrees(Math.atan2(-aim.x,aim.z)));
+        actor.setXRot((float)-Math.toDegrees(Math.atan2(aim.y,aim.horizontalDistance())));
+    }
+
+    @GameTest(template=EMPTY_TEMPLATE,batch="rosterCharge",timeoutTicks=280)
+    public static void roster_three_stage_focus_releases_first_and_second_upgrades(GameTestHelper helper){
+        var pilots=new ArrayList<net.minecraft.world.entity.player.Player>();
+        var users=new ArrayList<UnitEntity>();var targets=new ArrayList<UnitEntity>();
+        int[] phase={0,0};boolean[] spent={false,false};
+        for(int i=0;i<2;i++){
+            var actor=spawn(helper,new BlockPos(i*72+2,18,2),"90014");
+            var target=spawn(helper,new BlockPos(i*72+2,18,16),"10001");
+            actor.setNoAi(true);actor.setNoGravity(true);actor.setWeaponSlot(1);
+            target.setNoAi(true);target.setNoGravity(true);
+            var pilot=helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            assertTrue(pilot.startRiding(actor,true),"mounted charge pilot");pilot.getInventory().selected=1;
+            users.add(actor);pilots.add(pilot);targets.add(target);
+        }
+        helper.onEachTick(()->{
+            for(int i=0;i<2;i++){
+                if(phase[i]==4)continue;
+                var actor=users.get(i);var fsm=actor.getAttackFSM();var w=fsm.getWeaponSlot(1);
+                var c=actor.getSourceChargeShotForGameTest();
+                switch(phase[i]){
+                case 0 -> {
+                    if(actor.getWeaponSlot()!=1 || fsm.getCurrentState()!=AttackState.IDLE)continue;
+                    actor.setOriginalCombatControlInputs(false,false,true,1);
+                    actor.queueOriginalPrimaryAttackPress(1);phase[i]=1;
+                }
+                case 1 -> {
+                    assertTrue(w.getAmmoCurrent()==w.getAmmoMax(),"no early debit");
+                    if(c.stage()<i+1)continue;
+                    actorsFace(actor,targets.get(i));
+                    actor.setOriginalCombatControlInputs(false,false,false,1);
+                    phase[i]=2;
+                }
+                case 2 -> {
+                    if(fsm.getCurrentState()!=AttackState.RANGE_ATTACK)continue;
+                    assertTrue(fsm.firesChargeStageWeapon()&&w.getSourceWeaponId()==996821+i&&actor.getSourceChargeStageAtFireForGameTest()==i+1,"wrong stage "+i);
+                    spent[i]=w.getAmmoCurrent()==w.getAmmoMax()-1;phase[i]=3;
+                }
+                case 3 -> {
+                    spent[i]|=w.getAmmoCurrent()==w.getAmmoMax()-1;
+                    if(fsm.getCurrentState()!=AttackState.IDLE)continue;
+                    assertTrue(spent[i]&&!fsm.firesChargeStageWeapon()&&w.getSourceWeaponId()==990130,"lost charge bank or debit");
+                    CapsuleArena.LOGGER.info("[roster] verified charged stage {} restored {}",i+1,w.getSourceWeaponId());
+                    pilots.get(i).stopRiding();actor.discard();targets.get(i).discard();phase[i]=4;
+                }
+                }
+            }
+            if(phase[0]==4 && phase[1]==4)helper.succeed();
+        });
     }
 }

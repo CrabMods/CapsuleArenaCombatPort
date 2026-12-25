@@ -1,0 +1,80 @@
+{
+  "format": "combat-pack",
+  "version": 1,
+  "id": "builtin:celadon_fan_funnel-media",
+  "license": "LicenseRef-CapsuleArena-Builtin",
+  "entries": [
+    {
+      "id": "capsulecontent:clip/979001",
+      "kind": "animation",
+      "path": "clips/979001.canim",
+      "sha256": "f366e494c7847009cd730a8d9b0e5831ab5d21892e2ec460ba72c7beb3592e01"
+    },
+    {
+      "id": "capsulecontent:clip/979001/rig",
+      "kind": "animation_rig",
+      "path": "clips/979001.crig.json",
+      "sha256": "2821114cadae01991c6d373be5272e8b091e96f182c51d40aa2336ce79624640"
+    },
+    {
+      "id": "capsulecontent:clip/979001/layout",
+      "kind": "host_data",
+      "path": "clips/979001.layout.json",
+      "sha256": "fd1469da22729f27c888c224cd66d8c17396a5a5b09a0b89041d000078a0ae80"
+    },
+    {
+      "id": "capsulecontent:clip/979002",
+      "kind": "animation",
+      "path": "clips/979002.canim",
+      "sha256": "f47e4723d8a13f2a95ca86c2d4b83ecd6f722311880da7eda438400843bc9fb3"
+    },
+    {
+      "id": "capsulecontent:clip/979002/rig",
+      "kind": "animation_rig",
+      "path": "clips/979002.crig.json",
+      "sha256": "89deb5d59929e6d2935f4bcc6ac4dd0b6e5f7bf1ff163d379b5a7719a3f601ce"
+    },
+    {
+      "id": "capsulecontent:clip/979002/layout",
+      "kind": "host_data",
+      "path": "clips/979002.layout.json",
+      "sha256": "9a2d6c6eaa49de8b1d8c895d8ae0b56e5a5d49531166a692e25b7c000f3d7ef4"
+    },
+    {
+      "id": "builtin:model/models/90008/rig",
+      "kind": "model_rig",
+      "path": "models/90008.cmrig.json",
+      "sha256": "e807e824f71a96f5749831120863efbc883dd3399592ef69db72debd09102d28"
+    },
+    {
+      "id": "builtin:model/models/90008/mesh",
+      "kind": "mesh_data",
+      "path": "models/90008.ccmd",
+      "sha256": "58ae5197e8d4706d13ca9088cc5ef45e0e98b886b7c939ed9919179168e7b86d"
+    },
+    {
+      "id": "builtin:model/models/90008/layout",
+      "kind": "host_data",
+      "path": "models/90008.layout.json",
+      "sha256": "914e22f8a5799d0b0f6ca37a36e15439b83c4a04fc9bdc9e89a5244f931c6e6a"
+    },
+    {
+      "id": "builtin:model/models/90008/program",
+      "kind": "presentation_program",
+      "path": "models/90008.cprogram.json",
+      "sha256": "225d29505ff2e1556fc7b2d3ac3ba2a4f0ce58cab52606ec8b25673f5a74bfe2"
+    },
+    {
+      "id": "builtin:model/models/90008/obs",
+      "kind": "host_data",
+      "path": "models/90008.obs.json",
+      "sha256": "721c507fe306abae7f43421fbb376c66ba9490530aff7e2cb5a05130fce14da0"
+    },
+    {
+      "id": "builtin:media-index/celadon_fan_funnel",
+      "kind": "media_index",
+      "path": "media-index.json",
+      "sha256": "56c64fd9865ecf8e93668574ca31e771097e5681f373386c854569e379a751e5"
+    }
+  ]
+}

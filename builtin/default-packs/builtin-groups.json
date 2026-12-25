@@ -1,0 +1,125 @@
+{
+  "format": "capsule-arena-builtin-groups",
+  "version": 1,
+  "groups": [
+    {
+      "units": [
+        "90001"
+      ],
+      "packs": [
+        "fish",
+        "fish_funnel"
+      ]
+    },
+    {
+      "units": [
+        "90002"
+      ],
+      "packs": [
+        "reset_dragon",
+        "reset_dragon_funnel"
+      ]
+    },
+    {
+      "units": [
+        "90003"
+      ],
+      "packs": [
+        "corona",
+        "corona_funnel"
+      ]
+    },
+    {
+      "units": [
+        "90004"
+      ],
+      "packs": [
+        "kurohane"
+      ]
+    },
+    {
+      "units": [
+        "90011",
+        "90111"
+      ],
+      "packs": [
+        "prism_neko",
+        "prism_neko_comet",
+        "shot_star"
+      ]
+    },
+    {
+      "units": [
+        "90012",
+        "90121",
+        "90122"
+      ],
+      "packs": [
+        "celadon_fan",
+        "celadon_fan_lotus",
+        "celadon_fan_ribbon",
+        "celadon_fan_funnel",
+        "shot_pod",
+        "shot_ribbon",
+        "shot_petal"
+      ]
+    },
+    {
+      "units": [
+        "90013",
+        "90131"
+      ],
+      "packs": [
+        "crimson_vesp",
+        "crimson_vesp_ani",
+        "shot_scythe",
+        "shot_bee"
+      ]
+    },
+    {
+      "units": [
+        "90014",
+        "90141",
+        "90142",
+        "90143"
+      ],
+      "packs": [
+        "infinity_omni",
+        "infinity_omni_storm",
+        "infinity_omni_orbit",
+        "infinity_omni_blink",
+        "infinity_omni_blade"
+      ]
+    },
+    {
+      "units": [
+        "90015",
+        "90151"
+      ],
+      "packs": [
+        "crescent_codex",
+        "crescent_codex_eclipse",
+        "shot_page"
+      ]
+    },
+    {
+      "units": [
+        "90016",
+        "90161"
+      ],
+      "packs": [
+        "pulse_wave",
+        "pulse_wave_bass"
+      ]
+    },
+    {
+      "units": [
+        "90017"
+      ],
+      "packs": [
+        "toast_scarf",
+        "shot_egg"
+      ]
+    }
+  ]
+}

@@ -18,7 +18,8 @@ import java.util.*;
  * {@code initialParticlesPerSecond}, {@code particlesPerSecond}, {@code lifetime} [min,max] s,
  * {@code startSize} [xmin,xmax,ymin,ymax,zmin,zmax], {@code startVelocity} [6], {@code acceleration} [3],
  * {@code startLocationOffset} [3], {@code startLocationRange} [6], {@code startLocationShape} (0 box, 1 sphere),
- * {@code velocityDirection} (0 none, 3 add radial), {@code facing}, {@code colorMultiplier} [rmin,rmax,gmin,
+ * {@code velocityDirection} (0 none, 3 add radial) with {@code radialSpeed} [min,max] (towards the centre, so
+ * negative values burst outwards) and {@code sphereRadius} [min,max] for the sphere shape, {@code facing}, {@code colorMultiplier} [rmin,rmax,gmin,
  * gmax,bmin,bmax], {@code fadeIn}/{@code fadeInEnd}, {@code fadeOut}/{@code fadeOutStart}, {@code sizeKeys}
  * [[relativeTime, relativeSize], ...] (sets the size-scale flag), {@code spin} with {@code startSpin} [6] and
  * {@code spinsPerSecond} [6], {@code drawStyle}, {@code autoDestroy}, {@code respawnDeadParticles},
@@ -61,7 +62,8 @@ final class ZfxWriter {
         vector(b,new float[3]);vector(b,floats(e,"acceleration",3,0f));vector(b,floats(e,"startLocationOffset",3,0f));vector(b,new float[3]);
         vector(b,new float[]{.5f,.5f,.5f});vector(b,new float[3]);vector(b,new float[]{0f,1f,0f});
         float[] lifetime=floats(e,"lifetime",2,0f);
-        for(float v:new float[]{0,0,0,0,lifetime[0],lifetime[1],0,0,0,0,0,0,0,0,1,1})b.putFloat(v); // delay, time, lifetime, 228, 240, auto reset, fade-out factor, opacity
+        float[] radial=floats(e,"radialSpeed",2,0f),radius=floats(e,"sphereRadius",2,0f);
+        for(float v:new float[]{0,0,0,0,lifetime[0],lifetime[1],0,0,radial[0],radial[1],0,0,radius[0],radius[1],1,1})b.putFloat(v); // delay, time, lifetime, 228, radial speed, auto reset, sphere radius, opacity
         vector(b,floats(e,"colorMultiplier",6,1f));vector(b,new float[6]);vector(b,floats(e,"startLocationRange",6,0f));
         vector(b,floats(e,"spinsPerSecond",6,0f));vector(b,floats(e,"startSpin",6,0f));vector(b,new float[6]);
         vector(b,floats(e,"startSize",6,100f));vector(b,new float[]{1,1,1,1,1,1});vector(b,floats(e,"startVelocity",6,0f));vector(b,new float[6]);

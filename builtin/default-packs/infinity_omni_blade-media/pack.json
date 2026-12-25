@@ -1,0 +1,80 @@
+{
+  "format": "combat-pack",
+  "version": 1,
+  "id": "builtin:infinity_omni_blade-media",
+  "license": "LicenseRef-CapsuleArena-Builtin",
+  "entries": [
+    {
+      "id": "capsulecontent:clip/989001",
+      "kind": "animation",
+      "path": "clips/989001.canim",
+      "sha256": "eb0a4b724ec76234900d4f268e5f95de7cbe6e6e88c0357f24dfa6a46238acac"
+    },
+    {
+      "id": "capsulecontent:clip/989001/rig",
+      "kind": "animation_rig",
+      "path": "clips/989001.crig.json",
+      "sha256": "dc49ed1d47c6318376b023f9b963dceeb6c11fcf6a6aef70ba619a5d81f9f41f"
+    },
+    {
+      "id": "capsulecontent:clip/989001/layout",
+      "kind": "host_data",
+      "path": "clips/989001.layout.json",
+      "sha256": "490f00e1c2f2846a1739e8190717fabcc579b3c4c3fa9e27c53b49a8d98f2e3b"
+    },
+    {
+      "id": "capsulecontent:clip/989002",
+      "kind": "animation",
+      "path": "clips/989002.canim",
+      "sha256": "ca5dde6a7fe5c323ef44f54a4d8d6fe3cf5ec63e73cced1d46ef004549a38876"
+    },
+    {
+      "id": "capsulecontent:clip/989002/rig",
+      "kind": "animation_rig",
+      "path": "clips/989002.crig.json",
+      "sha256": "97a30d4822ecb064d025a92f7d200b716c0b1ece5657b2d1731d7c3a7cc61db0"
+    },
+    {
+      "id": "capsulecontent:clip/989002/layout",
+      "kind": "host_data",
+      "path": "clips/989002.layout.json",
+      "sha256": "9a8085992d1f85895481d15aad34a534543f833bb6a7db556110e3a863ad587a"
+    },
+    {
+      "id": "builtin:model/models/90010/rig",
+      "kind": "model_rig",
+      "path": "models/90010.cmrig.json",
+      "sha256": "98e8cc39bf2de09e3495065db385bd025bf1d07c61ff40717a173f4aa9565bc1"
+    },
+    {
+      "id": "builtin:model/models/90010/mesh",
+      "kind": "mesh_data",
+      "path": "models/90010.ccmd",
+      "sha256": "7ea0eb9f582df6f758504933c8a6c3f6fbd01bb4579475be225c3ffdc092f810"
+    },
+    {
+      "id": "builtin:model/models/90010/layout",
+      "kind": "host_data",
+      "path": "models/90010.layout.json",
+      "sha256": "c72f434d2f49e898d015e92a3546508ae3ed52543054a3b28c82d0ecb234bd61"
+    },
+    {
+      "id": "builtin:model/models/90010/program",
+      "kind": "presentation_program",
+      "path": "models/90010.cprogram.json",
+      "sha256": "edab86f8b2d44f32a4c67b1841f9f2eb47c986ef9e16ddfae9af2bfa60f34ea5"
+    },
+    {
+      "id": "builtin:model/models/90010/obs",
+      "kind": "host_data",
+      "path": "models/90010.obs.json",
+      "sha256": "5c47219a0d7041f280a50fee58118abdec1d075de59916bdd29cf36e7ffd3794"
+    },
+    {
+      "id": "builtin:media-index/infinity_omni_blade",
+      "kind": "media_index",
+      "path": "media-index.json",
+      "sha256": "2169d5370e5c43cda09c3c86412543d329d0896b9bc90302179b8a3f30bc21e2"
+    }
+  ]
+}

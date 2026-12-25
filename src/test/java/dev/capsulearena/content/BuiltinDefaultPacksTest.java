@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class BuiltinDefaultPacksTest {
+    private static final Set<String> ALL_UNITS = Set.of(
+            "90001", "90002", "90003", "90004", "90011", "90111", "90012", "90121", "90122", "90013", "90131",
+            "90014", "90141", "90142", "90143", "90015", "90151", "90016", "90161", "90017");
     private String prevIdentityProp;
     private String prevPacksProp;
     private String prevDefaultUnitsProp;
@@ -61,7 +64,7 @@ class BuiltinDefaultPacksTest {
     }
 
     @Test
-    void standaloneEmptyUserRootsLoadsOnlyFourAiGirlsAndThreeFunnelActors(@TempDir Path temp) throws Exception {
+    void standaloneEmptyUserRootsLoadsEveryBuiltInUnitAndItsActors(@TempDir Path temp) throws Exception {
         Path cache = temp.resolve("cache");
         BuiltinDefaultPacks.setCacheDirectoryForTests(cache);
         BuiltinDefaultPacks.Resolution res = BuiltinDefaultPacks.resolve(List.of());
@@ -73,15 +76,16 @@ class BuiltinDefaultPacksTest {
         assertEquals("capsulecontent", ContentIdentity.namespace());
         assertEquals("arena", ContentIdentity.root());
         ContentPacks.Loaded loaded = ContentPacks.load(res.extraRoots());
-        assertEquals(Set.of("90001", "90002", "90003", "90004"), loaded.units().keySet());
+        assertEquals(ALL_UNITS, loaded.units().keySet());
         assertTrue(loaded.models().keySet().containsAll(Set.of(
                 "arena/models/90001.mod", "arena/models/90002.mod", "arena/models/90003.mod",
                 "arena/models/90004.mod", "arena/models/90005.mod", "arena/models/90006.mod",
-                "arena/models/90007.mod", "arena/models/0435.mod", "arena/models/90009.mod")));
+                "arena/models/90007.mod", "arena/models/0435.mod", "arena/models/90009.mod",
+                "arena/models/90008.mod", "arena/models/90010.mod", "arena/models/90181.mod", "arena/models/90188.mod")));
         byte[] catalogBytes = loaded.tables().get("world-catalog.json");
         assertNotNull(catalogBytes);
         var catalog = JsonParser.parseString(new String(catalogBytes, StandardCharsets.UTF_8)).getAsJsonObject();
-        assertEquals(4, catalog.getAsJsonArray("entries").size());
+        assertEquals(ALL_UNITS.size(), catalog.getAsJsonArray("entries").size());
     }
 
     @Test
@@ -97,7 +101,7 @@ class BuiltinDefaultPacksTest {
 
         ContentPacks.Loaded loaded = ContentPacks.load(List.of(res.extraRoots().getFirst(), userRoot));
         assertTrue(loaded.units().containsKey("88001"));
-        assertTrue(loaded.units().keySet().containsAll(Set.of("90001", "90002", "90003", "90004")));
+        assertTrue(loaded.units().keySet().containsAll(ALL_UNITS));
     }
 
     @Test
@@ -128,7 +132,7 @@ class BuiltinDefaultPacksTest {
         assertEquals("customroot", ContentIdentity.root());
         ContentPacks.Loaded loaded = ContentPacks.load(List.of(extRoot, res.extraRoots().getFirst()));
         assertTrue(loaded.units().containsKey("10001"));
-        assertTrue(loaded.units().keySet().containsAll(Set.of("90001", "90002", "90003", "90004")));
+        assertTrue(loaded.units().keySet().containsAll(ALL_UNITS));
         assertTrue(loaded.models().keySet().containsAll(Set.of(
                 "customroot/models/90001.mod", "customroot/models/90005.mod",
                 "customroot/models/90006.mod", "customroot/models/90007.mod")));
@@ -136,7 +140,7 @@ class BuiltinDefaultPacksTest {
     }
 
     @Test
-    void externalPacksAlreadyDeclaringAllFourAiGirlsAddZeroBuiltinRoots(@TempDir Path temp) throws Exception {
+    void externalPacksAlreadyDeclaringEveryCharacterAddZeroBuiltinRoots(@TempDir Path temp) throws Exception {
         Path cache = temp.resolve("cache");
         Path extRoot = temp.resolve("full");
         Files.createDirectories(extRoot);
@@ -150,7 +154,7 @@ class BuiltinDefaultPacksTest {
                   "researchPrefix": "custom_"
                 }
                 """, StandardCharsets.UTF_8);
-        for (int uid : List.of(90001, 90002, 90003, 90004)) {
+        for (int uid : List.of(90001, 90002, 90003, 90004, 90011, 90012, 90013, 90014, 90015, 90016, 90017)) {
             writeMinimalUnitPack(extRoot.resolve("unit-" + uid), uid, false, null);
         }
 
@@ -204,6 +208,35 @@ class BuiltinDefaultPacksTest {
         assertTrue(res12.extraRoots().isEmpty());
         ContentPacks.Loaded loaded12 = ContentPacks.load(allRoots);
         assertEquals(1915, loaded12.units().size());
+    }
+
+    @Test
+    void oneExternallyDeclaredFormLeavesTheWholeCharacterToThatPack(@TempDir Path temp) throws Exception {
+        Path extRoot = temp.resolve("external");
+        writeMinimalUnitPack(extRoot.resolve("custom-form"), 90121, false, null);
+        BuiltinDefaultPacks.setCacheDirectoryForTests(temp.resolve("cache"));
+        BuiltinDefaultPacks.Resolution res = BuiltinDefaultPacks.resolve(List.of(extRoot));
+        ContentPacks.Loaded loaded = ContentPacks.load(List.of(res.extraRoots().getFirst(), extRoot));
+        Set<String> expected = new java.util.HashSet<>(ALL_UNITS);
+        expected.removeAll(Set.of("90012", "90122"));
+        assertEquals(expected, loaded.units().keySet());
+        assertFalse(loaded.models().containsKey("arena/models/90008.mod"));
+        assertTrue(loaded.models().containsKey("arena/models/90010.mod"));
+    }
+
+    @Test
+    void changingThePackSelectionDropsTheCopyMadeForTheOldOne(@TempDir Path temp) throws Exception {
+        Path cache = temp.resolve("cache");
+        BuiltinDefaultPacks.setCacheDirectoryForTests(cache);
+        Path standalone = BuiltinDefaultPacks.resolve(List.of()).extraRoots().getFirst();
+        ContentPacks.resetForTests();
+        ContentIdentity.resetForTests();
+        BuiltinDefaultPacks.setCacheDirectoryForTests(cache);
+        Path userRoot = temp.resolve("user");
+        writeMinimalUnitPack(userRoot.resolve("custom-form"), 90121, false, null);
+        Path merged = BuiltinDefaultPacks.resolve(List.of(userRoot)).extraRoots().getFirst();
+        assertTrue(Files.isDirectory(merged));
+        assertFalse(Files.exists(standalone));
     }
 
     private static void writeMinimalUnitPack(Path packDir, int unitId, boolean includeCatalogSkel, String prefix) throws IOException {

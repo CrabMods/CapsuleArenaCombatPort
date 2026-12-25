@@ -123,7 +123,7 @@ public final class ArenaBareMetalBatchSession {
         int timeout = ArenaBareMetalSniperMatrixTest.SCENARIO.equals(scenario)
                 || ArenaBareMetalTransformCorpusTest.SCENARIO.equals(scenario)
                 || ArenaTransformWindowCorpusTest.SCENARIO.equals(scenario)
-                ? 30_000 : 8_000;
+                ? 30_000 : "runtime_render_builtin_units".equals(scenario) ? 16_000 : 8_000;
         if (ArenaFocusedWeaponClientTest.SCENARIO.equals(scenario)) timeout = ArenaFocusedWeaponClientTest.timeoutTicks();
         if (failures == null && scenarioTicks > timeout) {
             CapsuleArena.LOGGER.error(

@@ -62,7 +62,7 @@
       "id": "capsulecontent:clip/980004",
       "kind": "animation",
       "path": "clips/980004.canim",
-      "sha256": "1908270e6f92a890fa24b22974a7bc52ea80b23b9ba378bf152552fe6c149ba2"
+      "sha256": "69fea33e272e51a594acd3a37b56b052a4ad77124630b0c00a3fd80c2b3b83f6"
     },
     {
       "id": "capsulecontent:clip/980004/rig",
@@ -134,7 +134,7 @@
       "id": "capsulecontent:clip/980008",
       "kind": "animation",
       "path": "clips/980008.canim",
-      "sha256": "c218ddf83e9b822eaee960299751e76cc7e86ae3103150ac2f775c76c2d2a48c"
+      "sha256": "8fb0d37fa4c54cd24bfbc288906bd8d1e9a4455eab9ff7b92d2564ffc9381f34"
     },
     {
       "id": "capsulecontent:clip/980008/rig",
@@ -206,7 +206,7 @@
       "id": "capsulecontent:clip/980012",
       "kind": "animation",
       "path": "clips/980012.canim",
-      "sha256": "89f89363fc9aeda32ba5a560b4629550918bea34514aebf69e40f8d35b80e744"
+      "sha256": "e0133e58dcd8d8add41566f6867b5ee156c4f29fc55afb6d008c3e2c3f323dc9"
     },
     {
       "id": "capsulecontent:clip/980012/rig",
@@ -278,7 +278,7 @@
       "id": "capsulecontent:clip/980016",
       "kind": "animation",
       "path": "clips/980016.canim",
-      "sha256": "78863651cecd14d795df2a3c2c98dc0c235f3570a7ecc7d9f8c810949833eadb"
+      "sha256": "85b23aee67aae73d45c69a8737fff3a299015d1fe8a7ce6a40a6fcf11a102eea"
     },
     {
       "id": "capsulecontent:clip/980016/rig",
@@ -368,7 +368,7 @@
       "id": "capsulecontent:clip/980021",
       "kind": "animation",
       "path": "clips/980021.canim",
-      "sha256": "3d0f487958e912b0b5bf36ff665b13ff465fa7e3773246d88ea80d830bc878aa"
+      "sha256": "c80505c2a7592707e1f97258bc5167d89d614caf258f3567eb3d31e742c5be3d"
     },
     {
       "id": "capsulecontent:clip/980021/rig",
@@ -404,7 +404,7 @@
       "id": "capsulecontent:clip/980023",
       "kind": "animation",
       "path": "clips/980023.canim",
-      "sha256": "66019e1b02b2b5182d0c29f5170b8f741c656698e4c1dba908985333670a3506"
+      "sha256": "e1d7c4c743f3c0c3a4c281170e0f92f2ba42e032e668653eb20da6d2b7755369"
     },
     {
       "id": "capsulecontent:clip/980023/rig",
@@ -422,7 +422,7 @@
       "id": "capsulecontent:clip/980024",
       "kind": "animation",
       "path": "clips/980024.canim",
-      "sha256": "8d20eb038c4b5d43107186362105d3410832f8f9286af21b85b4b0fa4af451ce"
+      "sha256": "873e044358f81a6ad2455010f5498ba5cf82838bae873d00dcb6f8a372f7dfff"
     },
     {
       "id": "capsulecontent:clip/980024/rig",
@@ -476,7 +476,7 @@
       "id": "capsulecontent:clip/980027",
       "kind": "animation",
       "path": "clips/980027.canim",
-      "sha256": "b7e28b5d92042fa3ee5bfc3d9b5a4c12471c4df3aaa51ac935684b4a9cbce91a"
+      "sha256": "3ad346eb66789963da0b23c7ef1bdfcb39761eb8c283a168f5d8f482ce7d3f54"
     },
     {
       "id": "capsulecontent:clip/980027/rig",
@@ -548,7 +548,7 @@
       "id": "capsulecontent:clip/980031",
       "kind": "animation",
       "path": "clips/980031.canim",
-      "sha256": "7d340b8acee58cb61a7b8f464a4c264f53684494e08be024a2b77b851c28233c"
+      "sha256": "8f45a8ef48e49f776de13d19656f8fc1ff7f30774811dc0acb5a013cc35371f6"
     },
     {
       "id": "capsulecontent:clip/980031/rig",
@@ -1016,7 +1016,7 @@
       "id": "capsulecontent:clip/980057",
       "kind": "animation",
       "path": "clips/980057.canim",
-      "sha256": "f2f33996676345e76289b5c4f45389d7c1e2c1eed8be77756c4ddc44d9e207d1"
+      "sha256": "78ca062a5abf09dea3570d23606a5c73e15e92b82cccec0fd049b6a50ec2e812"
     },
     {
       "id": "capsulecontent:clip/980057/rig",
@@ -1034,7 +1034,7 @@
       "id": "capsulecontent:clip/980058",
       "kind": "animation",
       "path": "clips/980058.canim",
-      "sha256": "daf2bb59972617dda3e59dad2d20fbf5187dccb54086e93c06dbc8b4ef318b06"
+      "sha256": "bc718ca7d549e690fb5fed40459123db74c61ad4db7d5dbbf306a679fd086d4e"
     },
     {
       "id": "capsulecontent:clip/980058/rig",
@@ -1052,7 +1052,7 @@
       "id": "capsulecontent:clip/980059",
       "kind": "animation",
       "path": "clips/980059.canim",
-      "sha256": "9590c464d4626b18c6fb42d082b86248ba7935574431082f6aaf37991452dd89"
+      "sha256": "97958bc358b2badc46c65773c0c099c5aa39b7c170672557c7300f22a7d8d70c"
     },
     {
       "id": "capsulecontent:clip/980059/rig",
@@ -1070,7 +1070,7 @@
       "id": "capsulecontent:clip/980060",
       "kind": "animation",
       "path": "clips/980060.canim",
-      "sha256": "72080f8415986944769e8d55d7298b50946903933f8e27dc3295d9ce6d95108d"
+      "sha256": "aab6a85c40a994d74218ac88d0502a15d73eb3bdabf9b98a8a7be979b6805900"
     },
     {
       "id": "capsulecontent:clip/980060/rig",
@@ -1088,7 +1088,7 @@
       "id": "capsulecontent:clip/980061",
       "kind": "animation",
       "path": "clips/980061.canim",
-      "sha256": "d482fb1bb94fbea80a36c4fa1e13b8a03d390d89734722603c2712196dd36ec1"
+      "sha256": "c81dfa30408f2aa3bc9695eb13a2283b50403f4e2efd052f51f038d46371547b"
     },
     {
       "id": "capsulecontent:clip/980061/rig",
@@ -1106,7 +1106,7 @@
       "id": "capsulecontent:clip/980062",
       "kind": "animation",
       "path": "clips/980062.canim",
-      "sha256": "f69937c539ae52426b5e13a5055f3d11379b5bee33cd9b7b60321b80016babd9"
+      "sha256": "c0c23138102e4885fcef4110298e8c0358c513ad1f4b5dbb1a8267bbe8cf5c17"
     },
     {
       "id": "capsulecontent:clip/980062/rig",
@@ -1124,7 +1124,7 @@
       "id": "capsulecontent:clip/980063",
       "kind": "animation",
       "path": "clips/980063.canim",
-      "sha256": "4a99cb689cd9f5e49373b7be2e28621a6e471a9a30c6e830ae7027ffe66ded21"
+      "sha256": "6a1f3d10e1084e1e4d40206731c069ddd74a276c8df716d8c6b32f5d15c81924"
     },
     {
       "id": "capsulecontent:clip/980063/rig",
@@ -1142,7 +1142,7 @@
       "id": "capsulecontent:clip/980064",
       "kind": "animation",
       "path": "clips/980064.canim",
-      "sha256": "c6e7a50d0c849f7bfb089deda2b71acbf349331ccc59fda175044c0da3bd0d89"
+      "sha256": "d63917b541b4e443c8a2a785f7c324afe0e26b807215f13bec8b008f6f9dc9d7"
     },
     {
       "id": "capsulecontent:clip/980064/rig",
@@ -1160,7 +1160,7 @@
       "id": "capsulecontent:clip/980065",
       "kind": "animation",
       "path": "clips/980065.canim",
-      "sha256": "c8b74972cc6ed4fe8b31e1c9137829453d69fa292a70d356e719fbc76cec78cc"
+      "sha256": "90f7ea36b1fdcc7350531bb0ee70c843f1ea4e1fd157fdcc6b544e6de166b745"
     },
     {
       "id": "capsulecontent:clip/980065/rig",
@@ -1178,7 +1178,7 @@
       "id": "capsulecontent:clip/980066",
       "kind": "animation",
       "path": "clips/980066.canim",
-      "sha256": "df673aa68143b3ff58591210df0b61013c16485e38dbf07190ad4f216429085c"
+      "sha256": "c296909d18fb34098d0127f4c98072976814f3370368779af7f7eefc7664e9e8"
     },
     {
       "id": "capsulecontent:clip/980066/rig",

@@ -6,6 +6,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -422,6 +426,8 @@ public final class BuiltinDefaultPacks {
                         }
                         if (!sameIdentity && isTextFile(outInner)) {
                             bytes = rewriteIdentityText(bytes, id);
+                        } else if (!sameIdentity && outInner.endsWith(".canim")) {
+                            bytes = rewriteClipIdentity(bytes, id);
                         }
                         writeBytes(staging.resolve(outFolder).resolve(outInner), bytes);
                     }
@@ -561,6 +567,26 @@ public final class BuiltinDefaultPacks {
                 .replace("/" + BUILTIN_ROOT + "/", "/" + id.root() + "/")
                 .replace("\"" + BUILTIN_ROOT + ".", "\"" + id.root() + ".");
         return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** A binary clip starts with magic, version, its own id and its rig's id. The rest carries no identity. */
+    static byte[] rewriteClipIdentity(byte[] bytes, String namespace) throws IOException {
+        var in = new DataInputStream(new ByteArrayInputStream(bytes));
+        var out = new ByteArrayOutputStream(bytes.length + 32);
+        var data = new DataOutputStream(out);
+        data.writeInt(in.readInt());
+        data.writeInt(in.readInt());
+        for (int i = 0; i < 2; i++) {
+            String id = in.readUTF();
+            data.writeUTF(id.startsWith(BUILTIN_NAMESPACE + ":")
+                    ? namespace + id.substring(BUILTIN_NAMESPACE.length()) : id);
+        }
+        in.transferTo(data);
+        return out.toByteArray();
+    }
+
+    private static byte[] rewriteClipIdentity(byte[] bytes, IdentityValues id) throws IOException {
+        return rewriteClipIdentity(bytes, id.namespace());
     }
 
     // -----------------------------------------------------------------------

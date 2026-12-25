@@ -137,6 +137,17 @@ class BuiltinDefaultPacksTest {
                 "customroot/models/90001.mod", "customroot/models/90005.mod",
                 "customroot/models/90006.mod", "customroot/models/90007.mod")));
         assertTrue(loaded.tables().containsKey("world-catalog.json"));
+
+        // Clips name their rig in a binary header. One left in the built-in namespace no longer matches its rig.
+        try (var files = Files.walk(res.extraRoots().getFirst())) {
+            var clips = files.filter(f -> f.toString().endsWith(".canim")).toList();
+            assertTrue(clips.size() > 1000);
+            for (Path clip : clips) {
+                String bytes = Files.readString(clip, StandardCharsets.ISO_8859_1);
+                assertTrue(bytes.startsWith("customns:clip/", 10), clip.toString());
+                assertFalse(bytes.contains("capsulecontent"), clip.toString());
+            }
+        }
     }
 
     @Test

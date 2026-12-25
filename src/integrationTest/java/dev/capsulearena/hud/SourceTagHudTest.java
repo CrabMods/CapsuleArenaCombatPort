@@ -47,8 +47,8 @@ class SourceTagHudTest {
     }
     /** Units added after the deck art was made have no picture of their own there; the deck must still open. */
     @Test void unitsOutsideTheDeckArtUseTheirCataloguePicture(){
-        var h=SourceTagHud.bundled();var catalog=SourceUnitCatalog.bundled();
-        var added=catalog.entries().stream().filter(e->!h.units().contains(Integer.toString(e.unitId()))).findFirst().orElseThrow();
+        var h=SourceTagHud.bundled();var catalog=SourceUnitCatalog.world();
+        var added=catalog.entries().stream().filter(e->!h.units().contains(Integer.toString(e.unitId())) && SourceUnitCatalog.bundled().entry(e.unitId())==null).findFirst().orElseThrow();
         var id=UUID.randomUUID();
         var d=h.draws(new SourceTagView(id,id,id,0,1,0,3,true,0,true,270001,true,List.of(new SourceTagView.Bank(added.unitId(),1,1),new SourceTagView.Bank(999999,1,1))),true);
         var frame=catalog.library().sprite(added.sprite(1)).frames().getFirst();

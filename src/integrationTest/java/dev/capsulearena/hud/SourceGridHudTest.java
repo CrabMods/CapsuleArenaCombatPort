@@ -34,4 +34,13 @@ class SourceGridHudTest {
             }
         }
     }
+    @Test void unitsOutsideTheDeckArtUseTheirCataloguePicture(){
+        var known=dev.capsulearena.arena.hud.SourceTagHud.bundled().units();var catalog=SourceUnitCatalog.bundled();
+        var added=catalog.entries().stream().filter(e->!known.contains(Integer.toString(e.unitId()))).findFirst().orElseThrow();
+        var id=UUID.randomUUID();
+        var d=SourceGridHud.bundled().draws(new SourceGridView(id,id,id,1,1,0,2,false,true,1,3,0,270001,List.of(new SourceGridView.Bank(added.unitId(),0,1),new SourceGridView.Bank(999999,1,1))));
+        var texture=catalog.library().texture(catalog.library().sprite(added.sprite(1)).frames().getFirst().texturePath());
+        assertEquals(texture.resource(),d.stream().filter(x->x.widget().equals("grid-bank-0-portrait")).findFirst().orElseThrow().texture());
+        assertTrue(d.stream().noneMatch(x->x.widget().equals("grid-bank-1-portrait")));
+    }
 }

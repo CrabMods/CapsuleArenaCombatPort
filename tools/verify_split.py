@@ -15,7 +15,7 @@ def audit(core, arena, ai):
     output = {}
     for path, required, forbidden in [
         (core, [CORE+'CapsuleArena', CORE+'api/CombatModes', CORE+'api/PracticeMatch'], [ARENA,AI]),
-        (arena, [ARENA+'ArenaMod',ARENA+'battle/SourceRoomService',ARENA+'client/SkyportScreen'], [AI]),
+        (arena, [ARENA+'ArenaMod',ARENA+'battle/SourceRoomService',ARENA+'client/ArenaRoomSetupScreen'], [AI]),
         (ai, [AI+'AiMod',AI+'TacticalBotBrain',AI+'runtime/TacticalAiPlanner',AI+'ScriptBotDriver'], [ARENA])
     ]:
         classes = set()

@@ -16,7 +16,7 @@ import dev.capsulearena.arena.client.ArenaRoomClient;
 import dev.capsulearena.arena.client.ArenaRoomScreen;
 import dev.capsulearena.arena.client.ArenaRoomSetupScreen;
 import dev.capsulearena.arena.client.ArenaRoomShipScreen;
-import dev.capsulearena.arena.hud.SourceRoomPanel;
+import dev.capsulearena.arena.client.RoomWindow;
 import dev.capsulearena.arena.network.RoomActionPayload;
 import dev.capsulearena.arena.network.RoomSnapshotPayload;
 
@@ -24,7 +24,6 @@ import dev.capsulearena.arena.network.RoomSnapshotPayload;
 import dev.capsulearena.content.ContentIdentity;
 
 import com.google.gson.*;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.*;
 import net.minecraft.world.level.GameType;
 import dev.capsulearena.CapsuleArena;
@@ -39,10 +38,10 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** Isolated legacy room -> source callbacks -> real local C2S/S2C -> mount/results/replay.
+/** Isolated room windows -> their controls -> real local C2S/S2C -> mount/results/replay.
  * Opponent is a SERVER-ONLY packet-sink fixture, NOT a second connected client.
  * Real framebuffer UI checks; battle visuals/multiplayer/native parity separate. */
-public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameObserver {
+public final class ArenaRoomClientTest {
     public static final String SCENARIO="runtime_input_public_room";
     public static final String LEADER_SCENARIO="runtime_input_public_leader_room";
     public static final String GRID_SCENARIO="runtime_input_public_grid_room";
@@ -66,14 +65,12 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     private static int mode=1;
     private static boolean personal;
     private static String scenario=SCENARIO;
-    private static final ArenaRoomClientTest OBSERVER=new ArenaRoomClientTest();
     private static final List<JsonObject> CAPTURES=new ArrayList<>(),ARTIFACTS=new ArrayList<>();
     private static final Map<String,List<JsonObject>> CASE_ARTIFACTS=new LinkedHashMap<>();
-    private static ArenaSourceDialogScreen screen;
-    private static NativeImage before;
+    private static RoomWindow screen;
     private static Path output;
     private static int stage,ticks,failures,oldWidth,oldHeight,oldScale,loadoutStep;
-    private static boolean saved,captureRequested,restoring,done;
+    private static boolean saved,restoring,done;
     private static GameType oldType;
     private static net.minecraft.server.level.ServerPlayer guest;
     private static CompletableFuture<Void> setup,opponent,combat,restore;
@@ -99,7 +96,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     private static JsonArray trace=new JsonArray();
     public static void resetForBatch() {
         cleanup();CAPTURES.clear();ARTIFACTS.clear();stage=ticks=failures=loadoutStep=0;guest=null;
-        saved=captureRequested=restoring=done=false;crowd=null;crowdTicks=0;oldType=null;setup=opponent=combat=restore=null;scoreFence=null;trace=new JsonArray();
+        saved=restoring=done=false;crowd=null;crowdTicks=0;oldType=null;setup=opponent=combat=restore=null;scoreFence=null;trace=new JsonArray();
         aiInitialPosition=null;aiInitialHealth=0;aiExpectedStars=aiExpectedOpponentStars=0;aiContactFinished=aiMovementFinished=false;aiDifficultyStep=0;
         hazardBotStaged=hazardActorsReady=false;
         aiItemDamage=null;aiItemActor=-1;
@@ -145,30 +142,30 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                 case 0 -> {if(!setup.isDone())return null;setup.join();
                     ArenaKeyboardFixture.assertNoMenuShortcuts();
                     ArenaRoomClient.open();next();}
-                case 1 -> {if(!(mc.screen instanceof ArenaRoomSetupScreen))return null;arrange(1280,720,2);
-                    for(int i=0;i<(personal?SourceRoomRoster.supportedModes().size():SourceRoomRoster.supportedModes().indexOf(mode));i++)click("ModRightBtn");
-                    record("test-opened-source-room-settings; selected raw"+mode+" via original button release callbacks");next();}
-                case 2 -> {if(!capture(1))return null;click("SettingOkBtn");next();}
+                case 1 -> {if(!(mc.screen instanceof ArenaRoomSetupScreen))return null;arrange(1280,720,2);click("tab-0");
+                    String row=personal?"personal":switch(mode){case 9->"leader";case 7->"tag";case 6->"grid";case 11->"practice";case 3->"death";default->"time";};
+                    click(row);record("room window opened; mode row "+row+" clicked");next();}
+                case 2 -> {if(!capture(1))return null;click("run");next();}
                 case 3 -> {if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().phase()!=0)return null;
                     if(s.snapshot().mode()!=mode || s.snapshot().roomType()!=(personal?1:2))throw new IllegalStateException("public create mode/type identity lost");
-                    arrange(1280,960,3);record("actual-create-C2S-S2C-room-authority raw"+mode);next();}
-                case 4 -> {if(!capture(2))return null;click("UnitChangeBtn");next();}
-                case 5 -> {if(!(mc.screen instanceof ArenaRoomCatalogScreen))return null;arrange(1600,720,3);next();}
-                case 6 -> {if(!capture(3))return null;click("UnitIcon0");next();}
+                    arrange(854,480,2);record("actual-create-C2S-S2C-room-authority raw"+mode);next();}
+                case 4 -> {if(!capture(2))return null;click(SourceRoomRoster.deckMode(mode)?"bank-1":"unit");next();}
+                case 5 -> {if(!(mc.screen instanceof ArenaRoomCatalogScreen))return null;arrange(960,720,3);next();}
+                case 6 -> {if(!capture(3))return null;pick(((ArenaRoomCatalogScreen)mc.screen).visible().get(0));next();}
                 case 7 -> {
                     if(SourceRoomRoster.deckMode(mode)) {
                         if(ArenaRoomClient.waiting())return null;
                         if(loadoutStep==0 && mc.screen instanceof ArenaRoomScreen){key(org.lwjgl.glfw.GLFW.GLFW_KEY_2);loadoutStep++;return null;}
                         if(loadoutStep==1 && mc.screen instanceof ArenaRoomCatalogScreen s){
                             if(s.bankSlot()!=1)throw new IllegalStateException("actualKeyboard2 picked wrong bank "+s.bankSlot());
-                            record("append bank intent: slot="+s.bankSlot()+" unit="+s.catalog().visibleNodes().get(1).entry().unitId());click("UnitIcon1");loadoutStep++;return null;}
+                            int second=s.visible().get(1);record("append bank intent: slot="+s.bankSlot()+" unit="+second);pick(second);loadoutStep++;return null;}
                         if(loadoutStep==2 && mc.screen instanceof ArenaRoomScreen s){
                             var seat=s.snapshot().seats().stream().filter(v->v.pilot().equals(mc.player.getUUID())).findFirst().orElseThrow();
                             record("append bank reply: status="+s.snapshot().status()+" revision="+s.snapshot().revision()+" banks="+seat.banks());
                             if(s.snapshot().status()!=0 || seat.banks().size()!=2)throw new IllegalStateException("append bank first causal reply: status="+s.snapshot().status()+" banks="+seat.banks());
                             key(org.lwjgl.glfw.GLFW.GLFW_KEY_S);loadoutStep++;return null;}
                         if(loadoutStep==3 && mc.screen instanceof ArenaRoomShipScreen){arrange(1280,960,3);loadoutStep++;return null;}
-                        if(loadoutStep==4){if(!capture(4))return null;click("UnitIcon0");loadoutStep++;return null;}
+                        if(loadoutStep==4){if(!capture(4))return null;pick(270001);loadoutStep++;return null;}
                         if(loadoutStep==5 && mc.screen instanceof ArenaRoomScreen s) {
                             var seat=s.snapshot().seats().stream().filter(v->v.pilot().equals(mc.player.getUUID())).findFirst().orElseThrow();
                             if(seat.banks().size()!=2 || seat.shipId()!=270001)throw new IllegalStateException("actual ordered deck/ship S2C missing: status="+s.snapshot().status()+" banks="+seat.banks()+" ship="+seat.shipId());
@@ -203,7 +200,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                     if(!capture(4))return null;
                     if(mode==11) {
                         if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().seats().size()!=1)return null;
-                        record("solo raw11 source StartBtn; no guest packet sink or second process");click("StartBtn");next();break;
+                        record("solo raw11 source StartBtn; no guest packet sink or second process");click("start");next();break;
                     }
                     if(opponent==null) {opponent=server(() -> {
                         var p=pilot();var profile=new com.mojang.authlib.GameProfile(UUID.randomUUID(),"arena_room_fixture");
@@ -222,7 +219,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                     });return null;}
                     if(!opponent.isDone())return null;opponent.join();
                     if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().seats().size()!=2 || s.snapshot().seats().stream().noneMatch(RoomSnapshotPayload.Seat::ready))return null;
-                    screen=s;click("StartBtn");next();
+                    screen=s;click("start");next();
                 }
                 case 9 -> {
                     if(!(mc.player.getVehicle() instanceof UnitEntity) || mc.screen!=null)return null;
@@ -540,14 +537,11 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                     }
                     arrange(1600,720,3);next();}
                 case 11 -> {
-                    if(mc.screen!=screen)throw new IllegalStateException("periodic result snapshot recreated identical source canvas");
-                    if(ticks==1)press("StartBtn");
-                    if(!"StartBtn".equals(screen.panel().pressed()))throw new IllegalStateException("periodic snapshot lost held source button");
-                    // Cross at least one periodic20-tick S2C refresh with the
-                    // original button physically held in the Screen callback.
+                    // Several periodic S2C refreshes must leave the open window alone.
+                    if(mc.screen!=screen)throw new IllegalStateException("periodic result snapshot replaced the window");
                     if(ticks<25 || !capture(5))return null;
-                    record("periodic20-tick result S2C retained actual Screen, pressed source StartBtn and framebuffer observer");
-                    release("StartBtn");next();}
+                    record("result window stayed open through periodic S2C refreshes");
+                    click("replay");next();}
                 case 12 -> {if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().phase()!=0 || mc.player.getVehicle()!=null)return null;
                     arrange(1280,720,2);record("source-results-replay-C2S-cleared-owned-round");next();}
                 case 13 -> {if(!capture(6))return null;
@@ -559,7 +553,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
         }catch(Throwable t){failures++;record("failure: "+t);CapsuleArena.LOGGER.error("[ArenaRoomClientTest] stage={}",stage,t);if(restoring)return finish(false);cleanup();return null;}
     }
     /** Ten pilots with different units: eight stand in the hangar and two are named above it. */
-    private static boolean crowded() {
+    private static boolean crowded() throws Exception {
         if(crowd==null){crowd=server(() -> {
             var p=pilot();var state=act(p,null,RoomActionPayload.Action.OPEN,0,0);
             var units=dev.capsulearena.hud.SourceUnitCatalog.bundled().entries().stream().filter(e->e.catalogEnabled()
@@ -577,7 +571,8 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
         });return false;}
         if(!crowd.isDone())return false;crowd.join();
         if(!(Minecraft.getInstance().screen instanceof ArenaRoomScreen s) || s.snapshot().seats().size()!=10)return false;
-        if(screen!=s){arrange(1600,960,2);crowdTicks=0;return false;}
+        if(crowdTicks==0){arrange(1600,960,2);crowdTicks=1;return false;}
+        if(screen!=s){screen=s;return false;}
         // One model loads per frame.
         if(++crowdTicks<40)return false;
         if(!capture(7))return false;
@@ -587,13 +582,34 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     private static final List<net.minecraft.server.level.ServerPlayer> EXTRAS=new ArrayList<>();
     private static CompletableFuture<Void> crowd;
     private static int crowdTicks;
-    private static boolean capture(int count) {
-        if(CAPTURES.size()<count){if(ticks>=4)captureRequested=true;return false;}
-        if(!CAPTURES.get(count-1).get("passed").getAsBoolean())throw new IllegalStateException("room framebuffer failed "+count);
-        // The observer compares the sprite canvas only; keep the finished frame with its text as well.
-        Path full=output.resolve((count-1)+"-full.png");
-        if(!Files.exists(full))try(var image=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())){image.writeToFile(full);}
-        catch(java.io.IOException error){throw new IllegalStateException("room screenshot",error);}
+    /** Saves the finished frame and checks the window: its panel is drawn, and every control is on screen and apart. */
+    private static boolean capture(int count) throws Exception {
+        var mc=Minecraft.getInstance();
+        if(CAPTURES.size()>=count)return true;
+        if(ticks<12)return false;
+        screen=(RoomWindow)mc.screen;
+        var result=new JsonObject();result.addProperty("stage",stage);result.addProperty("window",screen.getClass().getSimpleName());
+        result.addProperty("guiSize",screen.width+"x"+screen.height);
+        var controls=new ArrayList<net.minecraft.client.gui.navigation.ScreenRectangle>();
+        for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible)controls.add(w.getRectangle());
+        var problems=new JsonArray();
+        for(int i=0;i<controls.size();i++) {
+            var c=controls.get(i);
+            if(c.left()<0 || c.top()<0 || c.right()>screen.width || c.bottom()>screen.height)problems.add("off screen "+c);
+            for(int j=0;j<i;j++)if(c.intersection(controls.get(j)) instanceof net.minecraft.client.gui.navigation.ScreenRectangle both
+                    && both.width()>0 && both.height()>0)problems.add("overlap "+c+" "+controls.get(j));
+        }
+        Path full=output.resolve(CAPTURES.size()+".png");
+        try(var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            image.writeToFile(full);
+            var at=screen.panelBounds();double scale=mc.getWindow().getGuiScale();
+            int pixel=image.getPixelRGBA((int)((at.left()+6)*scale),(int)((at.top()+at.height()/2)*scale))&0xFFFFFF;
+            result.addProperty("panelColor",Integer.toHexString(pixel));
+            if(pixel!=0xC6C6C6)problems.add("panel is not drawn");
+        }
+        result.add("problems",problems);result.addProperty("passed",problems.isEmpty());result.add("image",artifact(full));CAPTURES.add(result);
+        CapsuleArena.LOGGER.info("[ArenaRoomClientTest] stage={} capture={}",stage,result);
+        if(!problems.isEmpty())throw new IllegalStateException("room window "+problems);
         record("music at capture "+count+": "+dev.capsulearena.arena.client.MatchMusicPlayer.playing());
         return true;
     }
@@ -616,43 +632,29 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     private static RoomSnapshotPayload act(net.minecraft.server.level.ServerPlayer p,RoomSnapshotPayload s,RoomActionPayload.Action a,int v,int team) {
         p.tickCount+=3;return SourceRoomService.handle(p,new RoomActionPayload(UUID.randomUUID(),s==null?RoomActionPayload.NONE:s.room(),s==null?0:s.revision(),a,v,team));
     }
-    private static void next(){stage++;ticks=0;captureRequested=false;}
+    private static void next(){stage++;ticks=0;}
     private static void arrange(int w,int h,int scale) {
-        var mc=Minecraft.getInstance();screen=(ArenaSourceDialogScreen)mc.screen;mc.options.guiScale().set(scale);mc.getWindow().setWindowed(w,h);mc.resizeDisplay();screen.setFrameObserver(OBSERVER);
+        var mc=Minecraft.getInstance();screen=(RoomWindow)mc.screen;mc.options.guiScale().set(scale);mc.getWindow().setWindowed(w,h);mc.resizeDisplay();
     }
     private static void click(String name) {
-        press(name);release(name);
+        screen=(RoomWindow)Minecraft.getInstance().screen;
+        var at=screen.control(name);
+        if(at==null)throw new IllegalStateException("room control unavailable "+name);
+        clickAt(at.left()+at.width()/2.0,at.top()+at.height()/2.0,name);
     }
-    private static double[] buttonCenter(String name) {
-        var mc=Minecraft.getInstance();screen=(ArenaSourceDialogScreen)mc.screen;var w=screen.panel().dialog().widget(name);var r=screen.panel().dialog().root();
-        var v=SourceUiPanel.fit(mc.getWindow().getWidth()/mc.getWindow().getGuiScale(),mc.getWindow().getHeight()/mc.getWindow().getGuiScale());
-        double x=(v.x()+(r.x()+w.x()+w.width()/2.0)*v.scale())*mc.getWindow().getGuiScaledWidth()/v.width();
-        double y=(v.y()+(r.y()+w.y()+w.height()/2.0)*v.scale())*mc.getWindow().getGuiScaledHeight()/v.height();
-        return new double[]{x,y};
+    private static void pick(int id) {
+        screen=(RoomWindow)Minecraft.getInstance().screen;
+        var at=screen instanceof ArenaRoomCatalogScreen units?units.slotCenter(id):((ArenaRoomShipScreen)screen).slotCenter(id);
+        clickAt(at[0],at[1],"slot "+id);
     }
-    private static void press(String name) {
-        var at=buttonCenter(name);screen.mouseMoved(at[0],at[1]);
-        if(!screen.mouseClicked(at[0],at[1],0))throw new IllegalStateException("source room press not consumed "+name);
-    }
-    private static void release(String name) {
-        var at=buttonCenter(name);
-        if(!screen.mouseReleased(at[0],at[1],0))throw new IllegalStateException("source room release not consumed "+name);
-    }
-    @Override public void beforeDraw(ArenaSourceDialogScreen s) {
-        if(captureRequested && s==screen && before==null)before=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget());
-    }
-    @Override public void afterDraw(ArenaSourceDialogScreen s) {
-        if(before==null || s!=screen)return;captureRequested=false;var start=before;before=null;
-        try(start;var after=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
-            var result=ArenaSourceUiClientTest.compareFramebuffers(start,after,s);result.addProperty("stage",stage);
-            result.addProperty("sourceDialog",s.panel().dialog().id());Path a=output.resolve(CAPTURES.size()+"-before.png"),b=output.resolve(CAPTURES.size()+"-after.png");
-            start.writeToFile(a);after.writeToFile(b);result.add("before",artifact(a));result.add("after",artifact(b));CAPTURES.add(result);
-            CapsuleArena.LOGGER.info("[ArenaRoomClientTest] stage={} framebuffer passed={}",stage,result.get("passed"));
-        }catch(Throwable t){var failure=new JsonObject();failure.addProperty("passed",false);failure.addProperty("error",t.toString());CAPTURES.add(failure);}
+    private static void clickAt(double x,double y,String name) {
+        screen.mouseMoved(x,y);
+        if(!screen.mouseClicked(x,y,0))throw new IllegalStateException("room click not consumed "+name);
+        screen.mouseReleased(x,y,0);
     }
     public static void cleanup() {
-        var mc=Minecraft.getInstance();if(mc.screen instanceof ArenaRoomScreen || mc.screen instanceof ArenaRoomSetupScreen || mc.screen instanceof ArenaRoomCatalogScreen || mc.screen instanceof ArenaRoomShipScreen)mc.setScreen(null);
-        if(screen!=null)screen.setFrameObserver(null);if(before!=null){before.close();before=null;}captureRequested=false;ArenaRoomClient.reset();
+        var mc=Minecraft.getInstance();if(mc.screen instanceof RoomWindow)mc.setScreen(null);
+        ArenaRoomClient.reset();
         if(saved && !restoring) {
             restoring=true;ticks=0;mc.options.guiScale().set(oldScale);mc.getWindow().setWindowed(oldWidth,oldHeight);mc.resizeDisplay();
             var fixture=transportProbe;
@@ -746,7 +748,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                     "src/integration/java/dev/capsulearena/test/ArenaRoomFixturePilots.java","src/main/java/dev/capsulearena/mixin/PlayerListTestAccessor.java",
                     "src/main/resources/capsulearena.mixins.json","src/main/java/dev/capsulearena/data/UnitRegistry.java",
                     "src/main/java/dev/capsulearena/hud/SourceUnitCatalog.java","src/main/java/dev/capsulearena/hud/SourceCatalogPanel.java",
-                    "../CapsuleArena/src/main/java/dev/capsulearena/arena/hud/SourceRoomPanel.java","src/main/java/dev/capsulearena/hud/SourceUiLibrary.java","src/main/java/dev/capsulearena/hud/SourceUiPanel.java",
+                    "../CapsuleArena/src/main/java/dev/capsulearena/arena/client/RoomWindow.java","src/main/java/dev/capsulearena/hud/SourceUiLibrary.java","src/main/java/dev/capsulearena/hud/SourceUiPanel.java",
                     "src/main/java/dev/capsulearena/entity/UnitEntity.java"))inputs.add(artifact(root().resolve(p)));
             recordRuntimeContent(inputs,r);
             r.add("inputs",inputs);Path sealed=output.resolve("receipt.json");Files.writeString(sealed,new GsonBuilder().setPrettyPrinting().create().toJson(r)+"\n",StandardCharsets.UTF_8);

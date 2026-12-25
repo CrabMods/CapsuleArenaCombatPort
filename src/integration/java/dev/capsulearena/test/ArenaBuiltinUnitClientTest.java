@@ -395,17 +395,16 @@ public final class ArenaBuiltinUnitClientTest {
                     UUID.randomUUID(), 0, UUID.randomUUID(), 1, viewer, 1, 180, 3, 1, 0, 0, List.of(seat), List.of())));
             stage = 31; ticks = 0; return null;
         }
-        if (!(mc.screen instanceof dev.capsulearena.arena.client.ArenaRoomScreen screen) || screen.renderedFrames() < 3) {
+        if (!(mc.screen instanceof dev.capsulearena.arena.client.ArenaRoomScreen screen) || ticks < 8) {
             if (ticks > 100) throw new IllegalStateException("built-in unit " + id + " room results view not drawn");
             return null;
         }
-        var draws = screen.lastDraws();
-        boolean portrait = draws.stream().anyMatch(d -> d.widget().equals("UnitRanderBackIcon"));
+        boolean model = dev.capsulearena.client.renderer.UnitPreview.loaded(id);
         var persona = definition.getHudPersona();
-        List<String> expected = persona == null ? List.of() : persona.results().stream().map(b -> "persona:" + b.sprite()).toList();
-        List<String> badges = draws.stream().map(dev.capsulearena.hud.SourceUiPanel.Draw::widget).filter(w -> w.startsWith("persona:")).toList();
-        if (!portrait || !badges.equals(expected))
-            throw new IllegalStateException("built-in unit " + id + " results view: portrait=" + portrait + " badges=" + badges + " expected " + expected);
+        List<String> expected = persona == null ? List.of() : persona.results().stream().map(b -> b.sprite()).toList();
+        List<String> badges = screen.resultBadges();
+        if (!model || !badges.equals(expected))
+            throw new IllegalStateException("built-in unit " + id + " results view: model=" + model + " badges=" + badges + " expected " + expected);
         capture(id + "-results", "", "");
         var row = new JsonObject(); row.addProperty("label", id + "-results-view"); row.addProperty("badges", badges.size()); ROWS.add(row);
         CapsuleArena.LOGGER.info("[builtin units client] {} results view badges={}", id, badges);

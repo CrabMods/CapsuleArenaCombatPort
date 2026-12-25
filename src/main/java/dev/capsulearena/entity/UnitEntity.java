@@ -15808,6 +15808,9 @@ public class UnitEntity extends Mob implements PlayerRideableJumping {
                 && getControllingPassenger() instanceof net.minecraft.server.level.ServerPlayer pilot)
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(pilot,
                     new dev.capsulearena.network.UnitKillNoticePayload(getId(), destroyed.getId()));
+        if(target.getHealth()<targetHealthBefore && target instanceof UnitEntity damaged && damaged.sourceDeathMatchController!=null)
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new dev.capsulearena.api.UnitDamagedEvent(
+                    damaged.sourceDeathMatchController, damaged, this, targetHealthBefore-target.getHealth()));
         if(targetHealthBefore>0 && target instanceof UnitEntity victim && !victim.isAlive()
                 && victim.sourceDeathMatchController!=null) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(

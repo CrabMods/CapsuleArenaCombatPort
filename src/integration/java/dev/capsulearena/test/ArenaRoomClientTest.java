@@ -99,7 +99,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
     private static JsonArray trace=new JsonArray();
     public static void resetForBatch() {
         cleanup();CAPTURES.clear();ARTIFACTS.clear();stage=ticks=failures=loadoutStep=0;guest=null;
-        saved=captureRequested=restoring=done=false;oldType=null;setup=opponent=combat=restore=null;scoreFence=null;trace=new JsonArray();
+        saved=captureRequested=restoring=done=false;crowd=null;crowdTicks=0;oldType=null;setup=opponent=combat=restore=null;scoreFence=null;trace=new JsonArray();
         aiInitialPosition=null;aiInitialHealth=0;aiExpectedStars=aiExpectedOpponentStars=0;aiContactFinished=aiMovementFinished=false;aiDifficultyStep=0;
         hazardBotStaged=hazardActorsReady=false;
         aiItemDamage=null;aiItemActor=-1;
@@ -550,12 +550,43 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
                     release("StartBtn");next();}
                 case 12 -> {if(!(mc.screen instanceof ArenaRoomScreen s) || s.snapshot().phase()!=0 || mc.player.getVehicle()!=null)return null;
                     arrange(1280,720,2);record("source-results-replay-C2S-cleared-owned-round");next();}
-                case 13 -> {if(!capture(6))return null;screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE,0,0);next();}
+                case 13 -> {if(!capture(6))return null;
+                    if(mode==1 && !crowded()) return null;
+                    screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE,0,0);next();}
                 case 14 -> {if(mc.screen!=null || ArenaRoomClient.waiting())return null;record("explicit-public-leave-ack");cleanup();}
             }
             return null;
         }catch(Throwable t){failures++;record("failure: "+t);CapsuleArena.LOGGER.error("[ArenaRoomClientTest] stage={}",stage,t);if(restoring)return finish(false);cleanup();return null;}
     }
+    /** Ten pilots with different units: eight stand in the hangar and two are named above it. */
+    private static boolean crowded() {
+        if(crowd==null){crowd=server(() -> {
+            var p=pilot();var state=act(p,null,RoomActionPayload.Action.OPEN,0,0);
+            var units=dev.capsulearena.hud.SourceUnitCatalog.bundled().entries().stream().filter(e->e.catalogEnabled()
+                    && !dev.capsulearena.battle.SourceRoomUnitBanks.forms(e.unitId(),mode).isEmpty()).toList();
+            for(int i=0;i<8;i++) {
+                var extra=new net.minecraft.server.level.ServerPlayer(p.getServer(),p.serverLevel(),
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(),"room_pilot_"+(i+3)),net.minecraft.server.level.ClientInformation.createDefault());
+                ArenaRoomFixturePilots.register(extra);EXTRAS.add(extra);
+                extra.setGameMode(GameType.CREATIVE);extra.moveTo(p.getX()+6,p.getY(),p.getZ(),0,0);
+                state=act(extra,state,RoomActionPayload.Action.JOIN,0,personal?0:1+i%2);
+                if(state.status()!=0)throw new IllegalStateException("extra pilot join "+state.status());
+                state=act(extra,state,RoomActionPayload.Action.SELECT,units.get(units.size()*(i+1)/9).unitId(),0);
+                if(state.status()!=0)throw new IllegalStateException("extra pilot unit "+state.status());
+            }
+        });return false;}
+        if(!crowd.isDone())return false;crowd.join();
+        if(!(Minecraft.getInstance().screen instanceof ArenaRoomScreen s) || s.snapshot().seats().size()!=10)return false;
+        if(screen!=s){arrange(1600,960,2);crowdTicks=0;return false;}
+        // One model loads per frame.
+        if(++crowdTicks<40)return false;
+        if(!capture(7))return false;
+        record("ten-pilot hangar captured: units="+s.snapshot().seats().stream().map(RoomSnapshotPayload.Seat::unit).toList());
+        return true;
+    }
+    private static final List<net.minecraft.server.level.ServerPlayer> EXTRAS=new ArrayList<>();
+    private static CompletableFuture<Void> crowd;
+    private static int crowdTicks;
     private static boolean capture(int count) {
         if(CAPTURES.size()<count){if(ticks>=4)captureRequested=true;return false;}
         if(!CAPTURES.get(count-1).get("passed").getAsBoolean())throw new IllegalStateException("room framebuffer failed "+count);
@@ -628,6 +659,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
             var hazard=hazardProbe;
             var space=spaceProbe;
             restore=server(() -> {var p=pilot();SourceRoomService.forget(p);
+                for(var extra:EXTRAS){SourceRoomService.forget(extra);ArenaRoomFixturePilots.unregister(extra);}EXTRAS.clear();
                 if(guest!=null){SourceRoomService.forget(guest);guest.stopRiding();ArenaRoomFixturePilots.unregister(guest);guest=null;}
                 if(fixture!=null)fixture.restore(p);
                 if(hazard!=null)hazard.restore(p);
@@ -693,7 +725,7 @@ public final class ArenaRoomClientTest implements ArenaSourceDialogScreen.FrameO
             r.addProperty("clockScope","authoritative-kernel-deadline-advance-not-natural-180s-client-duration");
             r.addProperty("claimStatus","MC-raw"+mode+"-room-local-input-UI-mount-result-replay-only");r.addProperty("originalParityPassed",false);r.addProperty("allModesPlaytestPassed",false);
             r.addProperty("captureCount",CAPTURES.size());r.addProperty("cleanupPassed",clean);
-            r.addProperty("passed",failures==0 && clean && CAPTURES.size()==6 && stage==14);r.add("trace",trace);
+            r.addProperty("passed",failures==0 && clean && CAPTURES.size()==(mode==1?7:6) && stage==14);r.add("trace",trace);
             if(transportProbe!=null)r.add("mapTransport",transportProbe.evidence());
             if(hazardProbe!=null)r.add("mapHazard",hazardProbe.evidence());
             if(spaceProbe!=null)r.add("mapSpace",spaceProbe.evidence());

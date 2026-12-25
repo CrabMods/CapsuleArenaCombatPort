@@ -4684,6 +4684,52 @@ public final class ArenaCombatGameTests {
         }catch(Throwable t){cleanupRoomPilots(host,guest,third);foreign.discard();throw t;}
     }
 
+    @GameTest(template=EMPTY_TEMPLATE,batch="arenaRoom",timeoutTicks=60)
+    public static void room_assist_needs_more_than_half_of_the_health_and_another_pilots_kill(GameTestHelper helper) {
+        var host=roomPilot(helper,"arena_assist_host",helper.absoluteVec(new Vec3(2.5,5,2.5)));
+        var guest=roomPilot(helper,"arena_assist_guest",helper.absoluteVec(new Vec3(8.5,5,2.5)));
+        var third=roomPilot(helper,"arena_assist_third",helper.absoluteVec(new Vec3(2.5,5,12.5)));
+        try {
+            var state=roomAction(host,null,dev.capsulearena.arena.network.RoomActionPayload.Action.CREATE,1,0);
+            for(var p:new net.minecraft.server.level.ServerPlayer[]{guest,third})
+                state=roomAction(p,state,dev.capsulearena.arena.network.RoomActionPayload.Action.JOIN,0,0);
+            for(var p:new net.minecraft.server.level.ServerPlayer[]{host,guest,third})
+                state=roomAction(p,state,dev.capsulearena.arena.network.RoomActionPayload.Action.SELECT,10001,0);
+            for(var p:new net.minecraft.server.level.ServerPlayer[]{guest,third})
+                state=roomAction(p,state,dev.capsulearena.arena.network.RoomActionPayload.Action.READY,1,0);
+            state=roomAction(host,state,dev.capsulearena.arena.network.RoomActionPayload.Action.START,0,0);
+            assertTrue(state.status()==0 && state.phase()==2,"assist round starts: "+state);
+            var a=(UnitEntity)host.getVehicle();var b=(UnitEntity)guest.getVehicle();var c=(UnitEntity)third.getVehicle();
+            for(var g:new UnitEntity[]{a,b,c}){g.setNoAi(true);g.setNoGravity(true);}
+            float[] dealt=new float[1];
+            for(int i=0;i<12;i++) {
+                // Each hit waits out the victim's own hit protection.
+                helper.runAfterDelay(4+i*3,()->{
+                    if(!b.isAlive() || dealt[0]>b.getMaxHealth()*.5f)return;
+                    float before=b.getHealth();
+                    c.applySourceProjectileHit(b,41002);
+                    assertTrue(b.isAlive(),"the assisting pilot leaves the unit alive");
+                    dealt[0]+=before-b.getHealth();
+                    b.setHealth(b.getMaxHealth());
+                });
+            }
+            helper.runAfterDelay(44,()->{
+                try {
+                    assertTrue(dealt[0]>b.getMaxHealth()*.5f,"real hits took more than half: "+dealt[0]+" of "+b.getMaxHealth());
+                    b.setHealth(.01f);a.applySourceProjectileHit(b,41002);
+                    assertTrue(!b.isAlive(),"the host destroys the unit");
+                    assertTrue(dev.capsulearena.arena.battle.SourceRoomService.assists(third)==1
+                            && dev.capsulearena.arena.battle.SourceRoomService.assists(host)==0
+                            && dev.capsulearena.arena.battle.SourceRoomService.assists(guest)==0,"one assist for the pilot who did the damage");
+                    // The only pilot who damaged the host also destroys it.
+                    a.setHealth(.01f);c.applySourceProjectileHit(a,41002);
+                    assertTrue(!a.isAlive() && dev.capsulearena.arena.battle.SourceRoomService.assists(third)==1,"a killer never assists");
+                    helper.succeed();
+                }finally{cleanupRoomPilots(host,guest,third);}
+            });
+        }catch(Throwable t){cleanupRoomPilots(host,guest,third);throw t;}
+    }
+
     @GameTest(template=EMPTY_TEMPLATE,batch="arenaRoom",timeoutTicks=115)
     public static void public_leader_room_marks_source_score_results_replay_and_owned_cleanup(GameTestHelper helper) {
         var host=roomPilot(helper,"arena_leader_host",helper.absoluteVec(new Vec3(2.5,5,2.5)));

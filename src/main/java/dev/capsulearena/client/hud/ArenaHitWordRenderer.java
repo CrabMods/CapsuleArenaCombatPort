@@ -15,6 +15,7 @@ import java.util.*;
 /** Native type-5 bitmap objects; no MC font, particles, fixed screen position or invented TTL. */
 public final class ArenaHitWordRenderer {
     private static final float UNITS=dev.capsulearena.movement.ArenaMovementSpatialAdapter.SOURCE_WORLD_UNITS_PER_MINECRAFT_BLOCK;
+    private static final ResourceLocation HIT_WORDS = ResourceLocation.parse(HitWordSprites.ATLAS);
     private static final List<Word> WORDS=new ArrayList<>();
     private static long births,draws;
     public record Draw(int gridId,Vec3 position,float scale,float alpha,int sourceUpdates,int ownerId,int targetId,int weaponPowerRaw,long wordSerial){}
@@ -102,6 +103,8 @@ public final class ArenaHitWordRenderer {
             RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthMask(false);RenderSystem.disableCull();
             RenderSystem.setShader(()->dev.capsulearena.client.compat.ShaderPackCompat.world(ArenaShaders.sourceUiShader(),DefaultVertexFormat.POSITION_TEX_COLOR));
             RenderSystem.setShaderColor(1,1,1,1);shader.safeGetUniform("AlphaRef").set(0f);
+            // Read once per pass so already-visible words follow the viewer's language too.
+            int column = HitWordSprites.column(mc.getLanguageManager().getSelected());
             for(var w:visible){
                 var sample=w.history.sample(pt);if(!sample.alive())continue;
                 float scale=sample.scale(),alpha=sample.alpha();var offset=SourceHitWord.minecraftOffset(sample.xRaw(),sample.yRaw());
@@ -109,12 +112,12 @@ public final class ArenaHitWordRenderer {
                 Vec3 center=world.subtract(camera.getPosition());var p=w.profile;
                 Vec3 x=right.scale(p.widthRaw()*.5*scale/UNITS),y=up.scale(p.heightRaw()*.5*scale/UNITS);
                 Vec3[] corners={center.subtract(x).add(y),center.subtract(x).subtract(y),center.add(x).subtract(y),center.add(x).add(y)};
-                float u0=(float)p.x()/p.textureWidth(),u1=(float)(p.x()+p.widthPixels())/p.textureWidth();
-                float v0=(float)p.y()/p.textureHeight(),v1=(float)(p.y()+p.heightPixels())/p.textureHeight();
-                RenderSystem.setShaderTexture(0,ResourceLocation.parse(p.texture()));
+                var sprite = HitWordSprites.select(p, column);
+                RenderSystem.setShaderTexture(0, HitWordSprites.ATLAS.equals(sprite.texture())
+                        ? HIT_WORDS : ResourceLocation.parse(sprite.texture()));
                 var buffer=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
                 int color=(Math.clamp(Math.round(alpha*255),0,255)<<24)|0xFFFFFF;
-                for(int i=0;i<4;i++){var v=corners[i];buffer.addVertex((float)v.x,(float)v.y,(float)v.z).setUv(i<2?u0:u1,i==0||i==3?v0:v1).setColor(color);}
+                for(int i=0;i<4;i++){var v=corners[i];buffer.addVertex((float)v.x,(float)v.y,(float)v.z).setUv(i<2?sprite.u0():sprite.u1(),i==0||i==3?sprite.v0():sprite.v1()).setColor(color);}
                 var draw=new Draw(p.id(),world,scale,alpha,sample.sourceUpdates(),w.ownerId,w.targetId,w.weaponPowerRaw,w.serial);
                 if(observer!=null)observer.beforeWordDraw(draw);
                 BufferUploader.drawWithShader(buffer.buildOrThrow());observed.add(draw);draws++;

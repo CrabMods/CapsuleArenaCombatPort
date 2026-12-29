@@ -28,10 +28,14 @@ The first task builds the framework alone. The second builds all three archives,
 
 ## Install / 安装
 
-Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.71) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
+Install the [framework JAR](https://github.com/CrabMods/CapsuleArenaCombatPort/releases/tag/v0.1.73) on Minecraft Java 1.21.1 with NeoForge 21.1 and Java 21 (Windows x64).
 In Creative mode, choose a mech in the Capsule Arena tab and right-click the ground to pilot it. Right Shift dismounts. The assembly kit and the hangar shortcut are inactive in this version.
 
 公开版内置十一台自制机体，共 20 个形态，无需外部资源包。在创造模式的「胶囊竞技场」物品栏选择机体，对着地面按右键即可驾驶，右 Shift 离机。演示中的第三方机体不随框架提供。
+
+Combat pop-ups follow each player’s Minecraft language. Chinese settings show Chinese labels. Other languages use English, including HIT, SMASH!, CRITICAL, GUARD and BREAK. The content pack determines which badges appear.
+
+战斗飘字跟随每位玩家的 Minecraft 语言设置。简体和繁体中文分别显示对应字形，其他语言默认显示英文。具体显示哪些提示取决于内容包。
 
 ## Gameplay showcase
 
